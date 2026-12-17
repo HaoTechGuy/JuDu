@@ -55,7 +55,7 @@ namespace JuDu {
             if(zoomed&&!wasZoomed)maximizeFromFloating=!fitClient;
             bool backToFloat=!zoomed&&ClientSize==normalWindowSize;
             fitClient=zoomed||!backToFloat;
-            if(fitClient)moveActive=false;
+            if(fitClient){moveActive=false;sizing=false;}
             PlaceSurface();
             TellPage();
             if(wasZoomed&&!zoomed&&maximizeFromFloating){
@@ -73,6 +73,7 @@ namespace JuDu {
         void ToggleMaximize(){
             if(exiting||mini)return;
             moveActive=false;
+            sizing=false;
             if(zoomed){
                 WindowState=FormWindowState.Normal;
             }else if(fitClient){
@@ -85,7 +86,7 @@ namespace JuDu {
             }
         }
         internal void BeginMove(){
-            if(exiting||mini||fitClient||drawer==null)return;
+            if(exiting||mini||fitClient||drawer==null||sizing)return;
             moveOrigin=ReadingBounds;
             moveActive=true;
         }
@@ -113,8 +114,8 @@ namespace JuDu {
         }
         Point ExpandAtBadge(Point point){
             var screen=Screen.FromPoint(new Point(point.X-1,point.Y+1)).WorkingArea;
-            int width=Math.Min(Px(480),screen.Width-12);
-            int height=Math.Min(Px(compact?530:732),screen.Height-16);
+            var size=ReadingSize(screen);
+            int width=size.Width,height=size.Height;
             int middle=point.Y+Px(26);
             if(point.X<=screen.Left+Px(66))return new Point(screen.Left+width,middle-height/2);
             if(point.X>=screen.Right-Px(14))return new Point(screen.Right,middle-height/2);

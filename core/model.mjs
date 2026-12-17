@@ -171,7 +171,7 @@ export async function run({job,config}, progress) {
       if(last && now-last<180)continue
       last=now
       const snapshot=parsed.snapshot()
-      progress({received,preview:typeof snapshot?.text==='string'?snapshot.text.slice(0,650):''})
+      progress({received,preview:typeof snapshot?.text==='string'?snapshot.text:''})
     }
   }
   const response=await events.result()

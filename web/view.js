@@ -51,7 +51,7 @@ export function quote(src,labels,word='') {
     if(!role)return `<span class="separator">${esc(part)}</span>`
     return `<span class="group g${j%5}"><small class="role">${esc(role)}</small><span>${terms(part,src,word)}</span></span>`
   }).join('')
-  const chips=src.terms.map((v,j)=>btn('term',esc(v.word),'smallbtn',`data-index="${j}" data-source="${src.id}" title="${esc(v.definition)}"`)).join('')
+  const chips=src.terms.map((v,j)=>btn('term',esc(v.word),'smallbtn',`data-index="${j}" data-source="${src.id}" aria-pressed="${word===v.word}" title="${esc(v.definition)}"`)).join('')
   return `<div class="quote"><div class="line"><span class="domain">${esc(src.field)}</span><span class="spacer"></span>
     ${btn('labels','句子提示<span class="toggle"></span>','togglewrap'+(labels?' checked':''),'aria-pressed="'+labels+'"')}</div>
     <div class="phrases">${labels?'<div class="sentence annotated">'+spans+'</div>':terms(src.original,src,word)}</div>
@@ -76,15 +76,21 @@ function sources(t,n) {
         ${links.length||(!j&&r.text.length>150)?'<details><summary>查看材料</summary><p>'+esc(r.text)+'</p></details>':'<p>'+esc(r.text)+'</p>'}</div>`
     }).join('')}</details>`
 }
-function response(t,n) {
+function response(t,n,marked) {
   const src=sourceOf(t,n)
   const extra=n.background?.length?`<section class="background"><strong>${i('lightbulb')}补充知识</strong>
-    ${n.background.map((a,j)=>`<details ${j===0&&n.type==='source'?'open':''}><summary>${esc(a.title)}</summary><p>${terms(a.text,src)}</p></details>`).join('')}</section>`:''
-  return `<p class="prose">${terms(n.text,src)}</p>
+    ${n.background.map((a,j)=>`<details ${j===0&&n.type==='source'?'open':''}><summary>${esc(a.title)}</summary><p>${terms(a.text,src,marked)}</p></details>`).join('')}</section>`:''
+  return `<p class="prose">${terms(n.text,src,marked)}</p>
     ${n.formula?`<div class="math" data-formula>${esc(n.formula)}</div>`:''}
-    ${n.key!==n.text?`<p class="conclusion">${n.type==='term'?'<b>在这句话里</b> ':''}${terms(n.key,src)}</p>`:''}${src.field==='金融'?sources(t,n)+extra:extra+sources(t,n)}`
+    ${n.key!==n.text?`<p class="conclusion">${n.type==='term'?'<b>在这句话里</b> ':''}${terms(n.key,src,marked)}</p>`:''}${src.field==='金融'?sources(t,n)+extra:extra+sources(t,n)}`
 }
-export function answer(t,n,labels){
+export function meaning(n,article){
+  const title=article.type==='source'?'返回原文':'返回回答'
+  return `<div class="meaning-head"><h2>${esc(n.word)}</h2>${n.english&&n.english!==n.word?'<small>'+esc(n.english)+'</small>':''}
+    <span class="spacer"></span>${btn('dismiss-term',i('arrow-left')+title,'simple','title="返回阅读（Esc）"')}</div>
+    <div class="meaning-text"><p>${esc(n.text)}</p>${n.key!==n.text?'<p><b>在这句话里</b> '+esc(n.key)+'</p>':''}</div>`
+}
+export function answer(t,n,labels,marked=''){
   const parent=byId(t,n.parent)
   const ref=byId(t,n.ref)
   const src=sourceOf(t,n)
@@ -92,20 +98,19 @@ export function answer(t,n,labels){
   const cross=ref?preview(ref,i('link-2')+'引用'+nameOf(t,ref),'origin-btn amber',ref.title):''
   const head=n.type==='source'?'整段意思':esc(n.title)
   return `<div class="line answerhead"><strong>${esc(nameOf(t,n))}</strong>${origin}${cross}<span class="spacer"></span>
-    ${n.type!=='source'?preview(src.id,i('text-quote')+'原文','origin-btn'):''}
+    ${n.type!=='source'?btn('read-original',i('text-quote')+'返回原文','origin-btn',`data-id="${esc(src.id)}"`):''}
     ${btn('copy',i('copy'),'square',`data-id="${n.id}" aria-label="复制回答" title="复制回答"`)}</div>
-    ${n.type==='source'?quote(n,labels):''}
+    ${n.type==='source'?quote(n,labels,marked):''}
     ${n.skill?'<div class="used-skill">'+i('sparkles')+esc(n.skill)+' · '+esc(src.field)+'</div>':''}
     <h2>${head}${n.english&&n.english!==n.word?`<span class="en">${esc(n.english)}</span>`:''}</h2>
-    ${response(t,n)}`
+    ${response(t,n,marked)}`
 }
 export function dock(t,d){
   const prev=byId(t,t.trail.at(-1))
   const n=byId(t,t.active)
   const ref=byId(t,d.ref)
   const back=prev?btn('back',i('arrow-left')+'回到'+esc(nameOf(t,prev))+(t.drafts[prev.id]?.text?' · 草稿':''),'return'):''
-  return preview(n.id,'接着'+esc(nameOf(t,n))+i('chevron-right'),'respond',n.title)+
-    (ref?`<span class="refpill">${preview(ref,'引用'+nameOf(t,ref),'plain',ref.title)}${btn('unref',i('x'),'square','title="取消引用"')}</span>`:'')+back
+  return (ref?`<span class="refpill">${preview(ref.id,'引用'+nameOf(t,ref),'plain',ref.title)}${btn('unref',i('x'),'square','title="取消引用"')}</span>`:'')+(n.type==='term'?'':back)
 }
 const searchCache=new WeakMap()
 function match(n,query){

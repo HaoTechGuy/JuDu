@@ -9,7 +9,7 @@ using Microsoft.Web.WebView2.Core;
 namespace JuDu {
     internal static partial class DesktopTest {
         static string root,dir;
-        static bool migration,badge,switching,drawer,review,offline,online,maximize,readingTools,lookup;
+        static bool migration,badge,switching,drawer,review,offline,online,maximize,readingTools,lookup,sizing,interaction;
         static int result=1;
         [STAThread]
         static int Main(string[] args){
@@ -26,6 +26,13 @@ namespace JuDu {
             offline=args.Length==1&&args[0]=="--offline";
             readingTools=args.Length==1&&args[0]=="--reading-tools";
             lookup=args.Length==1&&args[0]=="--lookup";
+            sizing=args.Length==1&&args[0]=="--sizing";
+            interaction=args.Length==2&&args[0]=="--interaction";
+            if(interaction){
+                var folder=Path.Combine(root,"data","v2");
+                Directory.CreateDirectory(folder);
+                File.Copy(args[1],Path.Combine(folder,"workspace.dat"));
+            }
             online=args.Length==2&&args[0]=="--public-examples"&&args[1]=="--allow-four-requests";
             if(migration||review||(maximize&&args.Length==2)) {
                 Directory.CreateDirectory(Path.Combine(root,"data"));
@@ -58,7 +65,7 @@ namespace JuDu {
             using(var settings=new Service(root,dir)){
                 settings.Save("preferences",Service.Json.Serialize(new Preferences{pickup="U",toggle="I"}));
                 if(offline)settings.Configure(new Options{provider="custom",url="http://127.0.0.1:0/v1",model="qwen-local",env=false});
-                if(readingTools)settings.Configure(new Options{provider="custom",url="http://127.0.0.1:18273/v1",model="qwen-local",env=false,schema=true});
+                if(readingTools||interaction)settings.Configure(new Options{provider="custom",url="http://127.0.0.1:18273/v1",model="qwen-local",env=false,schema=true});
             }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
@@ -70,6 +77,8 @@ namespace JuDu {
                 win.Shown+=async(s,e)=>{
                     try {
                         if(maximize)await CheckMaximized(win);
+                        else if(sizing)await CheckSizing(win);
+                        else if(interaction)await CheckInteraction(win);
                         else if(readingTools)await CheckReadingTools(win);
                         else if(lookup)await CheckLookup(win);
                         else if(online)await CheckPublicExamples(win);
@@ -182,10 +191,15 @@ namespace JuDu {
             await Wait(w,"!q('#answer').hidden&&q('#answer .word')&&!q('#activity').offsetWidth",150);
             Console.WriteLine("已解读 "+await Js(w,"return q('#answer .prose').textContent;"));
             await Click(w,"#answer .word");
-            await Wait(w,"!q('#answer .quote')");
+            await Wait(w,"!q('#meaning').hidden&&q('#answer .quote')&&q('#meaning .meaning-text').textContent.length>0");
+            await Click(w,"#meaning [data-act=dismiss-term]");
+            await Wait(w,"q('#meaning').hidden&&q('#answer .quote')");
+            await Click(w,"#answer .word");
+            await Wait(w,"!q('#meaning').hidden");
             await Js(w,"q('#draft').value='请用一个例子解释它在这句话中的作用。';q('#draft').dispatchEvent(new Event('input',{bubbles:true}));return true;");
             await Click(w,"#send");
             await Wait(w,"!q('#partial').hidden && q('#partial').textContent.length>0",145);
+            await Wait(w,"!q('#draft').value && !q('#dock').offsetHeight && !q('#answer').offsetHeight && q('#sent-question').textContent==='请用一个例子解释它在这句话中的作用。'");
             Console.WriteLine("已收到实时回答片段");
             await Wait(w,"!q('#synthesis').hidden&&q('#activity').hidden",150);
             Console.WriteLine("已生成综合答案 "+await Js(w,"return q('#synthesis .s-text').textContent;"));

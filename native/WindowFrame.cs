@@ -37,6 +37,11 @@ namespace JuDu {
     internal sealed class DrawerPlan {
         public readonly string Side;
         public readonly int ReaderWidth,Extent;
+        public DrawerPlan(DrawerPlan original,int width){
+            Side=original.Side;
+            Extent=original.Extent;
+            ReaderWidth=width;
+        }
         public DrawerPlan(Rectangle work,Rectangle reader,int limit,int minimum,int margin){
             ReaderWidth=reader.Width;
             int left=reader.Left-work.Left-margin;

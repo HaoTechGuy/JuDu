@@ -110,6 +110,7 @@ export function commit(t,job,result,ref){
   return n
 }
 export function openTerm(t,src,term) {
+  const previous=byId(t,t.active)
   let n=index(t).terms.get(src.id).get(term.word)
   if(!n){
     const word=term.word
@@ -118,7 +119,20 @@ export function openTerm(t,src,term) {
       suggestions:['能用一个例子说明“'+word+'”吗？','这里为什么会用到“'+word+'”？']}
     t.nodes.push(n)
   }
-  visit(t,n.id)
+  visit(t,n.id,previous?.type!=='term'||previous.sourceId!==src.id)
+}
+export function articleFor(t,n){
+  if(n.type!=='term')return n
+  const previous=byId(t,t.trail.at(-1))
+  if(previous?.type==='question'&&previous.sourceId===n.sourceId)return previous
+  return sourceOf(t,n)
+}
+export function dismissTerm(t){
+  const n=byId(t,t.active)
+  if(n?.type!=='term')return
+  const target=articleFor(t,n)
+  if(t.trail.at(-1)===target.id)t.trail.pop()
+  visit(t,target.id,false)
 }
 export function rewind(t,id){
   const item=byId(t,id)

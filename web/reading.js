@@ -22,33 +22,33 @@ export class ReadingPosition {
   remember(){
     const page=this.page
     if(!page)return
-    const {t,id,mode}=page
+    const {t,article,mode}=page
     const view=t.view
     if(mode==='capture'){
       view.inputTop=this.source.scrollTop
       view.inputCursor=this.source.selectionStart
       return
     }
-    const record={id,y:this.answer.scrollTop,
+    const record={id:article,y:this.answer.scrollTop,
       details:Array.from(this.answer.querySelectorAll('details'),node=>node.open),
       cursor:this.editor.selectionStart}
-    view.spots=[record,...view.spots.filter(v=>v.id!==id)].slice(0,32)
+    view.spots=[record,...view.spots.filter(v=>v.id!==article)].slice(0,32)
     const box=this.summary.querySelector('.s-text')
     if(box&&!box.hidden)view.summaryTop=box.scrollTop
   }
-  restore(t,mode,folded){
+  restore(t,mode,folded,article=t.active){
     const view=t.view||={spots:[]}
     view.mode=mode
     view.folded=folded
     const id=t.active
-    const page=this.page={t,id,mode}
+    const page=this.page={t,id,article,mode}
     if(mode==='capture'){
       const cursor=view.inputCursor??t.input.length
       this.source.setSelectionRange(cursor,cursor)
       this.source.scrollTop=view.inputTop||0
       return
     }
-    const place=view.spots.find(v=>v.id===id)
+    const place=view.spots.find(v=>v.id===article)
     if(place){
       this.answer.querySelectorAll('details').forEach((node,j)=>{
         if(j<place.details.length)node.open=place.details[j]

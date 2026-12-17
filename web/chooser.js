@@ -37,23 +37,33 @@ export function choose({field,anchor,current,custom,onPick,onEdit}){
   icons()
   const buttons=Array.from(box.querySelectorAll('[data-option]'))
   const reveal=()=>{
+    if(!box.open)return
+    const view=$('#reader').getBoundingClientRect()
     const r=anchor.getBoundingClientRect()
-    box.style.left=Math.max(8,Math.min(innerWidth-box.offsetWidth-8,r.left+r.width/2-box.offsetWidth/2))+'px'
+    box.style.width=Math.min(394,view.width-24)+'px'
+    box.style.maxHeight=Math.min(490,view.height-24)+'px'
+    box.style.left=Math.max(view.left+12,Math.min(view.right-box.offsetWidth-12,r.left+r.width/2-box.offsetWidth/2))+'px'
     const below=r.bottom+8
-    const y=below+box.offsetHeight<innerHeight-7?below:r.top-box.offsetHeight-8
-    box.style.top=Math.max(8,Math.min(innerHeight-box.offsetHeight-8,y<8?(innerHeight-box.offsetHeight)/2:y))+'px'
+    const above=r.top-box.offsetHeight-8
+    const y=below+box.offsetHeight<=view.bottom-12?below:above>=view.top+12?above:view.top+(view.height-box.offsetHeight)/2
+    box.style.top=y+'px'
+  }
+  const watcher=new ResizeObserver(reveal)
+  const detach=()=>{
+    watcher.disconnect()
+    window.removeEventListener('resize',reveal)
+    window.removeEventListener('reader-placement',reveal)
+    anchor.setAttribute('aria-expanded','false')
   }
   const close=()=>{
-    window.removeEventListener('resize',reveal)
-    anchor.setAttribute('aria-expanded','false')
+    detach()
     box.close()
     anchor.focus({preventScroll:true})
   }
   box.oncancel=e=>{e.preventDefault();close()}
   box.onclose=()=>{
     if(box.open)return
-    anchor.setAttribute('aria-expanded','false')
-    window.removeEventListener('resize',reveal)
+    detach()
   }
   box.onclick=e=>{
     const option=e.target.closest('[data-option]')
@@ -81,6 +91,8 @@ export function choose({field,anchor,current,custom,onPick,onEdit}){
   anchor.setAttribute('aria-expanded','true')
   box.showModal()
   reveal()
+  watcher.observe($('#reader'))
+  window.addEventListener('reader-placement',reveal)
   window.addEventListener('resize',reveal)
   box.querySelector('[aria-pressed="true"]').focus()
 }

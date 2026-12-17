@@ -1,4 +1,4 @@
-import {topic,fields,byId,captures,num,sourceOf,prepare,commit,draft,visit,openTerm,rewind,clip} from './scene'
+import {topic,fields,byId,captures,num,sourceOf,prepare,commit,draft,visit,openTerm,dismissTerm,articleFor,rewind,clip} from './scene'
 import {Library,exportMarkdown,hydrate} from './storage'
 import {createDrawer} from './motion'
 import {bindWindow} from './window'
@@ -7,7 +7,7 @@ import {choose,editSkill,setPickers} from './chooser'
 import {showCount,attachDialog} from './materials'
 import {customSkill} from '../core/skills.mjs'
 import {allowedURL} from '../core/sources.mjs'
-import {$,esc,i,icons,btn,summary,answer,dock,lens,merged,records,quote,nameOf} from './view'
+import {$,esc,i,icons,btn,summary,answer,meaning,dock,lens,merged,records,quote,nameOf} from './view'
 import lucideNotice from '../node_modules/lucide/LICENSE?raw'
 import mermaidNotice from '../node_modules/@mermaid-js/mermaid-base/LICENSE?raw'
 
@@ -36,6 +36,7 @@ function displayOriginal(){
 }
 function placeWindow(plan){
   drawer.place(plan)
+  window.dispatchEvent(new Event('reader-placement'))
   const changed=expanded!==plan.expanded
   expanded=plan.expanded
   document.documentElement.dataset.expanded=String(expanded)
@@ -106,10 +107,11 @@ host.addEventListener('message',({data})=>{
     received=data.progress.received
     const partial=$('#partial')
     if(data.progress.preview){
-      const atEnd=partial.scrollHeight-partial.scrollTop-partial.clientHeight<15
+      const stream=$('#generating')
+      const atEnd=stream.scrollHeight-stream.scrollTop-stream.clientHeight<15
       partial.hidden=false
       partial.textContent=data.progress.preview
-      if(atEnd)partial.scrollTop=partial.scrollHeight
+      if(atEnd)stream.scrollTop=stream.scrollHeight
     }
     return
   }
@@ -219,14 +221,20 @@ function closeSide(){
 }
 function render(){
   position.remember()
+  more(false)
+  $('#explain-selected').hidden=true
   displayOriginal()
   const capture=mode==='capture'
   call('compact',{flag:capture}).catch(fail)
   const n=active()
+  const article=n&&articleFor(t,n)
+  const showTerm=!capture&&n?.type==='term'
   $('#bar [data-act="tree"]').hidden=!n
   $('#subject span').textContent=t.name||'句读'
   $('#capture').hidden=!capture
-  $('#answer').hidden=$('#dock').hidden=capture
+  $('#reading-page').hidden=$('#answer').hidden=$('#dock').hidden=capture
+  $('#meaning').hidden=!showTerm
+  $('#meaning').innerHTML=showTerm?meaning(n,article):''
   $('#synthesis').hidden=capture||!t.summary.length
   $('#model-label').innerHTML=i('settings-2')+esc(modelName())+i('chevron-right')
   setField()
@@ -238,17 +246,26 @@ function render(){
     inputChanged()
   }else{
     $('#synthesis').innerHTML=summary(t,folded)
-    $('#answer').innerHTML=answer(t,n,labels)
+    $('#answer').innerHTML=answer(t,article,labels,showTerm?n.word:'')
     typeset($('#answer')).catch(fail)
     $('#answer').scrollTop=0
     $('#suggestions').innerHTML=(n.suggestions||[]).slice(0,2).map((s,j)=>btn('suggest',esc(clip(s,19))+i('arrow-up-right'),'suggest',`data-index="${j}" title="${esc(s)}"`)).join('')
     $('#replying').innerHTML=dock(t,draft(t))
+    textInput.placeholder=showTerm?'追问「'+clip(n.word,18)+'」…':'继续追问…'
     textInput.value=draft(t).text
     sync()
   }
   layout()
   icons()
-  position.restore(t,mode,folded)
+  position.restore(t,mode,folded,article?.id)
+}
+function more(open){
+  $('#more-menu').hidden=!open
+  $('#more').setAttribute('aria-expanded',String(open))
+  if(open){
+    $('#more-menu').scrollTop=0
+    $('#more-menu button[data-act="refs"]').focus({preventScroll:true})
+  }
 }
 function showCapture(text){
   closeSide()
@@ -278,7 +295,7 @@ function read(n,{push=true,editing=false}={}){
   if(editing)resume()
   deferStore()
 }
-function working(flag,message){
+function working(flag,message,sent=''){
   busy=flag
   stopRequested=false
   received=0
@@ -286,8 +303,14 @@ function working(flag,message){
   $('#partial').hidden=true
   $('#partial').textContent=''
   $('#activity').hidden=!flag
+  $('#reader').classList.toggle('generating',flag)
+  $('#sent-question').textContent=sent
+  $('#generating').scrollTop=0
   $('#progress').textContent=message||''
   if(flag){
+    more(false)
+    $('#explain-selected').hidden=true
+    if(mode==='read')textInput.value=''
     const start=performance.now()
     elapsedTimer=setInterval(()=>{
       $('#progress').textContent=(received?'正在生成回答':message)+' · '+Math.floor((performance.now()-start)/1000)+' 秒'
@@ -307,13 +330,19 @@ async function request(kind,value){
   warn('')
   const ref=kind==='ask'?draft(t).ref:null
   const job=prepare(t,kind,value.trim(),ref,customSkills)
-  working(true,kind==='ask'?'正在整理上下文':'正在解读原文')
+  position.remember()
+  position.page=null
+  let answered=false
+  working(true,kind==='ask'?'正在整理上下文':'正在解读原文',kind==='ask'?job.question:clip(job.source,160))
   try{
     await store()
     if(stopRequested)return
     const result=await call('ask',{job})
     if(stopRequested)return
     const n=commit(t,job,result,ref)
+    answered=true
+    $('#reader').classList.remove('generating')
+    $('#activity').hidden=true
     folded=false
     if(t.view)t.view.summaryTop=0
     if(panel){
@@ -326,10 +355,13 @@ async function request(kind,value){
     if(kind==='ask'){
       const excerpt=$('.fresh')
       if(excerpt)excerpt.scrollIntoView({block:'nearest'})
-      toast('第 '+num(t,n)+' 问已保存，综合答案已更新。')
     }
   }finally{
     working(false)
+    if(!answered){
+      render()
+      if(kind==='ask'&&!panel)resume()
+    }
     if(!changing&&!$('#modal').open){
       await store()
       host.postMessage({op:'settled',id:++serial})
@@ -416,7 +448,7 @@ function settings(){
     <select id="format"><option value="json">JSON 对象</option><option value="schema">JSON Schema（支持结构化输出的模型）</option><option value="text">依照提示词返回 JSON</option></select>
     <p>密钥与历史由当前 Windows 账户加密保存。测试连接只发送公开例句。</p>
     ${btn('test','测试连接','outline')}<span id="test-result"></span>
-    <details><summary>关于句读</summary><p>Windows 桌面阅读器 1.2.0 · Pi AI 1.10.0<br>本机资料目录 %LOCALAPPDATA%\\JuDuReader\\data</p>
+    <details><summary>关于句读</summary><p>Windows 桌面阅读器 1.2.1 · Pi AI 1.10.0<br>本机资料目录 %LOCALAPPDATA%\\JuDuReader\\data</p>
     <pre id="licenses"></pre></details>`,'保存设置',async()=>{
       config=await call('settings',{config:readSettings()})
       render()
@@ -468,6 +500,7 @@ function shortcuts(){
 }
 async function action(d){
   const act=d.act
+  if(act!=='more')more(false)
   if(act==='dismiss'){$('#modal').close();return}
   if(act==='maximize'){drawer.settle();return call('maximize')}
   if(act==='stop'){stopRequested=true;return call('cancel')}
@@ -486,6 +519,13 @@ async function action(d){
   warn('')
   if(d.preview)return openSide(d.preview==='root'?'path':'preview',d.preview,true)
   switch(act){
+    case 'more':return more($('#more-menu').hidden)
+    case 'size-default':return call('size-default')
+    case 'read-original':return read(byId(t,d.id))
+    case 'dismiss-term':{
+      dismissTerm(t)
+      return read(active(),{push:false})
+    }
     case 'field-menu':case 'skill-menu':return openPicker(act==='field-menu')
     case 'sources':return attachDialog(t,mode,dialog,call,store,fail)
     case 'open-source':{
@@ -551,6 +591,7 @@ async function action(d){
     case 'term':{
       const src=byId(t,d.source)
       const n=src.terms[Number(d.index)]
+      if(active()?.type==='term'&&active().sourceId===src.id&&active().word===n.word)return action({act:'dismiss-term'})
       openTerm(t,src,n)
       return read(active(),{push:false})
     }
@@ -632,6 +673,12 @@ async function action(d){
   }
 }
 
+document.addEventListener('pointerdown',e=>{
+  if(!$('#more-menu').hidden&&!e.target.closest('#more,#more-menu'))more(false)
+})
+document.addEventListener('focusin',e=>{
+  if(!$('#more-menu').hidden&&!e.target.closest('#more,#more-menu'))more(false)
+})
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act],[data-preview]')
   if(el)action({...el.dataset,tab:!!el.closest('.modes')}).catch(fail)
@@ -703,7 +750,9 @@ document.addEventListener('keydown',e=>{
   }
   if(e.key==='Escape'){
     e.preventDefault()
-    action({act:panel?'close':mode==='capture'&&active()?'cancel-pick':'mini'}).catch(fail)
+    if(!$('#more-menu').hidden){more(false);$('#more').focus();return}
+    const back=mode==='capture'&&active()?'cancel-pick':!busy&&active()?.type==='term'?'dismiss-term':'mini'
+    action({act:panel?'close':back}).catch(fail)
   }
   if(e.key==='Enter'){
     if(e.target===source&&e.ctrlKey){e.preventDefault();action({act:'explain'}).catch(fail)}

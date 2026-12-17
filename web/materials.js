@@ -13,6 +13,9 @@ export function showCount(t,mode){
   badge.innerHTML=i('library')+(mode==='capture'&&!count?'查资料':'资料')+(count?' '+count:'')
   badge.classList.toggle('linked',!!count)
   badge.title='为本次解读或追问添加事实来源'
+  $('#attached-count').hidden=!count
+  $('#attached-count').textContent=count||''
+  $('#more').title=count?'已附加 '+count+' 份资料，点击管理':'引用、资料和导出'
 }
 
 function plain(html){

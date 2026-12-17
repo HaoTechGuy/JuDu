@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="./desktop.css">
 <link rel="stylesheet" href="./workspace.css">
 <link rel="stylesheet" href="./tools.css">
+<link rel="stylesheet" href="./reader.css">
 </head>
 <body>
 <main id="layout" data-state="shut">
@@ -50,27 +51,36 @@
     </section>
     <section id="workspace-source" aria-label="当前原文"></section>
     <section id="synthesis" aria-label="综合答案" hidden></section>
-    <section id="answer" hidden aria-live="polite"></section>
+    <div id="reading-page" hidden>
+      <aside id="meaning" aria-label="词语解释" hidden></aside>
+      <section id="answer" hidden aria-live="polite"></section>
+    </div>
     <section id="activity" hidden>
       <div class="line"><span class="dot"></span><span id="progress" role="status"></span><span class="spacer"></span><button class="outline" data-act="stop">停止</button></div>
-      <p id="partial" hidden></p>
+      <div id="generating"><h2 id="sent-question"></h2><p id="partial" hidden></p></div>
     </section>
     <div id="dock" hidden>
-      <div id="suggestions"></div>
       <form id="composer">
-        <div class="reply-tools"><div id="replying"></div><button type="button" class="simple" id="ask-skill" data-act="skill-menu" aria-expanded="false" aria-controls="chooser" aria-haspopup="dialog"></button></div>
-        <textarea aria-label="继续追问" placeholder="写下你的问题…" id="draft" rows="1" maxlength="2000"></textarea>
+        <div id="replying"></div>
+        <textarea aria-label="继续追问" placeholder="继续追问…" id="draft" rows="1" maxlength="2000"></textarea>
         <div class="toolbar">
           <button type="button" data-act="pickup"><i data-lucide="scan-text"></i>继续拾取</button>
-          <button type="button" data-act="refs"><i data-lucide="link-2"></i>引用</button>
-          <button type="button" data-act="sources" id="ask-sources"></button>
-          <button type="button" data-act="export" title="导出当前主题"><i data-lucide="book-marked"></i>导出</button>
+          <button type="button" class="simple" id="ask-skill" data-act="skill-menu" aria-expanded="false" aria-controls="chooser" aria-haspopup="dialog"></button>
+          <button type="button" data-act="more" id="more" aria-expanded="false" aria-controls="more-menu">更多<span id="attached-count" hidden></span><i data-lucide="chevron-down"></i></button>
           <span class="spacer"></span>
           <button type="submit" id="send" title="发送追问，Shift + Enter 换行" aria-label="发送" disabled><i data-lucide="arrow-up"></i></button>
+        </div>
+        <div id="more-menu" hidden>
+          <div id="suggestions"></div>
+          <button type="button" data-act="refs"><i data-lucide="link-2"></i>引用回答</button>
+          <button type="button" data-act="sources" id="ask-sources"></button>
+          <button type="button" data-act="export"><i data-lucide="book-marked"></i>导出主题</button>
+          <button type="button" data-act="size-default"><i data-lucide="square"></i>恢复默认窗口大小</button>
         </div>
       </form>
     </div>
   </section>
+  <div id="window-edges" aria-hidden="true"></div>
 </main>
 <button id="explain-selected" type="button" class="solid" data-act="selection" hidden>解释选中文字</button>
 <div id="status" role="status" hidden></div>

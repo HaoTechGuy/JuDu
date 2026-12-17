@@ -8,6 +8,8 @@ namespace JuDu {
         public int right {get;set;}
         public int top {get;set;}
         public bool located {get;set;}
+        public int width {get;set;}
+        public int height {get;set;}
         public int badgeRight {get;set;}
         public int badgeTop {get;set;}
         public bool badgePlaced {get;set;}

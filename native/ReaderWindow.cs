@@ -127,8 +127,8 @@ namespace JuDu {
             var reading=ReadingBounds;
             var screen=anchor.HasValue?Screen.FromPoint(new Point(anchor.Value.X-1,anchor.Value.Y+1)).WorkingArea:
                 Screen.FromRectangle(reading).WorkingArea;
-            int w=Math.Min(Px(480),screen.Width-12);
-            int h=Math.Min(Px(compact?530:732),screen.Height-16);
+            var size=ReadingSize(screen);
+            int w=size.Width,h=size.Height;
             int x=initial?screen.Right-w-Px(24):reading.Right-w;
             int y=initial?screen.Top+(screen.Height-h)/2:reading.Top;
             if(initial&&prefs.located){x=prefs.right-w;y=prefs.top;}
@@ -143,7 +143,7 @@ namespace JuDu {
         }
         protected override void OnResizeEnd(EventArgs e){
             base.OnResizeEnd(e);
-            if(loaded&&!mini&&!fitClient&&!arranging){Fit(false);SavePosition();}
+            if(loaded&&!mini&&!fitClient&&!arranging&&!sizing){Fit(false);SavePosition();}
         }
         protected override async void OnShown(EventArgs e) {
             base.OnShown(e);
@@ -378,6 +378,10 @@ namespace JuDu {
                     case "drag-start":BeginMove();return;
                     case "drag":MoveReading(r.dx,r.dy,false);return;
                     case "drag-end":MoveReading(r.dx,r.dy,true);return;
+                    case "size-start":BeginSizing(r.name);return;
+                    case "size":ResizeReading(r.dx,r.dy,false);return;
+                    case "size-end":ResizeReading(r.dx,r.dy,true);return;
+                    case "size-default":RestoreReadingSize();return;
                     case "compact":if(compact!=r.flag){compact=r.flag;if(!mini)Fit(false);}break;
                     case "pin":TopMost=pinned=r.flag;break;
                     case "mini":Park(ReaderMode.Badge,r.flag);break;

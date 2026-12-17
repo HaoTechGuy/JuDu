@@ -1,0 +1,86 @@
+/* 窗口两侧可以预留侧栏，控件的尺寸以可见阅读区为准。 */
+#reader{container-type:inline-size}
+#modal{width:min(425px,calc(var(--main) - 22px));max-height:calc(100vh - 20px)}
+#reading-page{min-height:0;display:flex;flex-direction:column;flex:1;grid-area:4/2/6/3}
+#layout[data-side=workspace] #activity{grid-area:4/2/6/3}
+#reader.generating #capture,#reader.generating #dock,#reader.generating #reading-page{display:none}
+#activity{display:flex;flex:1;min-height:0;flex-direction:column;background:#fff;padding:0}
+#activity>.line{padding:10px 18px;min-height:48px;background:#f1f8f4;border-block:1px solid #e1eee6;font-size:13px}
+#generating{padding:18px 21px 28px;overflow:auto;min-height:0;scrollbar-width:thin;overflow-wrap:anywhere}
+#sent-question{margin:0;font-size:18px;color:var(--ink);line-height:1.6;white-space:pre-wrap;max-height:24vh;overflow:auto;scrollbar-width:thin}
+#partial{margin-top:14px;max-height:none;line-height:1.88;color:#30463d;font-size:15px;overflow:visible}
+#partial::after{content:'';display:inline-block;background:#267860;width:2px;height:1em;margin-left:4px;vertical-align:-.1em;animation:pulse 1.2s ease-in-out infinite alternate}
+#meaning{margin:12px 15px 0;padding:11px 15px 13px;display:flex;flex-direction:column;max-height:min(36vh,278px);min-height:96px;border-radius:14px;border:1px solid #c9e2d4;background:linear-gradient(112deg,#f0f8f3,#f8fbf9);animation:term-in .18s ease-out}
+.meaning-head{display:flex;align-items:center;gap:8px;color:var(--pine);margin-bottom:5px}
+.meaning-head h2,.meaning-head small{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meaning-head h2{font-size:18px}
+.meaning-head small{max-width:35%}
+.meaning-head button{font-size:13px;flex:none;min-height:30px;padding:4px 7px;background:#e1f0e8}
+.meaning-text{overflow:auto;scrollbar-width:thin;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.8;color:#253c33}
+.meaning-text p+p{margin-top:7px;padding-top:7px;border-top:1px solid #d7e9de}
+.meaning-text b{font-size:13px;color:var(--pine)}
+.word.marked,.words .smallbtn[aria-pressed=true]{background:#ffe7b7;color:#734510;border-radius:4px}
+@keyframes term-in{from{opacity:.4;translate:0 -3px}to{opacity:1;translate:0 0}}
+#reader:has(#meaning:not([hidden])) #synthesis .s-text{max-height:10vh}
+#reader:has(#meaning:not([hidden])) #answer{padding-top:10px}
+#composer{position:relative;padding:8px 10px 7px}
+#composer .toolbar{gap:6px;flex-wrap:nowrap}
+#composer .toolbar>button{font-size:13px;flex:none;min-height:30px;border-radius:8px}
+#composer .toolbar>button:not(#send):hover,#more[aria-expanded=true]{background:var(--wash);color:var(--pine)}
+#composer #ask-skill{margin-left:0;min-width:0;max-width:44%;flex:0 1 auto}
+#replying:empty{display:none}
+#replying:not(:empty){padding-bottom:4px;max-height:60px;overflow:auto;scrollbar-width:thin}
+#more-menu{position:absolute;bottom:44px;right:10px;width:min(292px,calc(100% - 20px));max-height:min(340px,calc(100vh - 134px));overflow:auto;scrollbar-width:thin;padding:7px;z-index:7;background:#fff;border-radius:15px;border:1px solid #d1e1d7;box-shadow:0 10px 36px -9px #21463241,0 2px 6px #16291f12}
+#more-menu button{display:flex;justify-content:flex-start;width:100%;text-align:left;color:var(--pine);background:none;border:none;font-size:14px;line-height:1.5;padding:9px 11px;overflow-wrap:anywhere;gap:8px}
+#more-menu button:hover,#more-menu button:focus-visible{background:#ecf5ef;outline:0}
+#more-menu #suggestions:not(:empty){display:block;padding-bottom:5px;margin-bottom:4px;border-bottom:1px solid var(--line)}
+#more-menu #suggestions button{font-size:13px;color:#4c665a}
+#more-menu #suggestions svg{display:inline-block;margin-left:auto}
+#more[aria-expanded=true] svg{rotate:180deg}
+#attached-count{border-radius:9px;background:#d9efe3;color:var(--pine);padding:0 5px;font-size:11px}
+html[data-expanded=true] [data-act=size-default]{display:none}
+#reader .used-skill{margin:8px 0;font-size:12px}
+#status{word-break:break-word;bottom:16px}
+#window-edges{position:absolute;inset:0;pointer-events:none;z-index:15}
+#layout[data-side=left] #window-edges{left:calc((100% - var(--main)) * (1 - var(--reveal)))}
+#layout[data-side=right] #window-edges{right:calc((100% - var(--main)) * (1 - var(--reveal)))}
+html[data-expanded=true] #window-edges,#layout.moving #window-edges{display:none}
+#window-edges>div{pointer-events:auto;position:absolute;touch-action:none;user-select:none}
+#window-edges [data-edge=n]{inset:0 13px auto;height:6px}
+#window-edges [data-edge=s]{inset:auto 13px 0;height:6px}
+#window-edges [data-edge=w]{inset:13px auto 13px 0;width:5px}
+#window-edges [data-edge=e]{inset:13px 0 13px auto;width:5px}
+#window-edges [data-edge=ne]{top:0;right:0}
+#window-edges [data-edge=nw]{top:0;left:0}
+#window-edges [data-edge=se]{bottom:0;right:0}
+#window-edges [data-edge=sw]{bottom:0;left:0}
+#window-edges [data-edge=ne],#window-edges [data-edge=nw],#window-edges [data-edge=se],#window-edges [data-edge=sw]{width:14px;height:14px}
+#window-edges [data-edge=se]::after{content:'';position:absolute;right:4px;bottom:4px;width:9px;height:9px;opacity:.52;background:linear-gradient(135deg,transparent 38%,#7e9c8e 39% 49%,transparent 50% 64%,#7e9c8e 65% 75%,transparent 76%)}
+#window-edges [data-edge=se]:hover::after,#window-edges.sizing [data-edge=se]::after{opacity:1}
+@container(max-width:442px){
+  #bar{gap:2px;padding-inline:8px}
+  #bar .sub{font-size:0;gap:0}
+  #bar .sub svg.lucide{display:inline-block}
+  #bar .square{width:28px;height:30px}
+  #bar #subject{max-width:29%}
+  #bar .handle{min-width:14px}
+  #composer .toolbar{gap:3px}
+  #composer .toolbar button:not(#send){font-size:12px;padding-inline:5px;gap:4px}
+  #composer #ask-skill{max-width:35%}
+  #capture{padding-inline:14px}
+  #capture .box .line{gap:4px;flex-wrap:wrap}
+  #capture .box button{padding-inline:5px;font-size:12px}
+  #capture .box button svg.lucide{display:none}
+  #reader #answer{padding-inline:14px}
+  #reader .answerhead{flex-wrap:wrap;gap:4px}
+  #reader .top-line{gap:4px}
+}
+@media(max-height:490px){
+  #meaning{margin:7px 10px 0;padding:7px 11px 9px;max-height:31vh}
+  #reader:has(#meaning:not([hidden])) #synthesis{display:none}
+  #reader .s-text{max-height:14vh}
+  #reader #draft{max-height:60px}
+  #reader #notice{max-height:55px}
+  #reader #replying{max-height:32px}
+}
+@media(prefers-reduced-motion:reduce){#meaning,#partial::after{animation:none}}

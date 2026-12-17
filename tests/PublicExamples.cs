@@ -48,6 +48,7 @@ namespace JuDu {
             Console.WriteLine(await Js(w,"return q('#answer .prose').textContent.slice(0,260);"));
             await Click(w,"[data-act=pickup]");
             await SendPublic(w,"在梯度下降中，过大的学习率可能使参数越过损失函数的最低点。",true);
+            await Click(w,"#more");
             await Click(w,"[data-act=refs]");
             await AwaitSide(w,true);
             await Click(w,"#lens [data-act=ref]");
