@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<title>句读</title>
+<link rel="stylesheet" href="./flow.css">
+<link rel="stylesheet" href="./desktop.css">
+<link rel="stylesheet" href="./workspace.css">
+</head>
+<body>
+<main id="layout" data-state="shut">
+  <button id="shade" aria-label="关闭侧栏" data-act="close" tabindex="-1"></button>
+  <aside id="lens" hidden aria-label="阅读记录"></aside>
+  <section id="reader">
+    <header id="bar">
+      <img class="mark" src="./judu.svg" alt="句读" width="30" height="30" draggable="false">
+      <button id="subject" data-act="topics" title="切换或结束主题"><span>句读</span><i data-lucide="chevron-down"></i></button>
+      <span class="spacer handle" title="拖动窗口"><i data-lucide="grip-horizontal"></i></span>
+      <button class="sub" data-act="history" aria-label="回顾"><i data-lucide="history"></i>回顾</button>
+      <button class="square" data-act="tree" title="追问树" aria-label="追问树"><i data-lucide="git-fork"></i></button>
+      <button class="square" data-act="pin" aria-label="置顶"><i data-lucide="pin"></i></button>
+      <button class="square" data-act="settings" title="模型设置" aria-label="模型设置"><i data-lucide="settings-2"></i></button>
+      <button class="square" data-act="mini" title="收起为悬浮按钮" aria-label="收起"><i data-lucide="minus"></i></button>
+      <button class="square" data-act="maximize" title="最大化" aria-label="最大化"><i data-lucide="square"></i></button>
+      <button class="square" data-act="tray" title="隐藏到系统托盘，右键托盘图标可退出" aria-label="隐藏到系统托盘"><i data-lucide="x"></i></button>
+    </header>
+    <div id="notice" role="alert" hidden></div>
+    <section id="capture" hidden>
+      <div class="line"><b id="pick-label"></b><span class="spacer"></span><button class="plain" data-act="cancel-pick">返回阅读</button></div>
+      <label for="field">阅读领域</label>
+      <div class="line fieldline"><select id="field"></select><input type="text" id="custom" maxlength="40" placeholder="填写领域" aria-label="自定义领域" hidden></div>
+      <div class="box">
+        <textarea id="source" placeholder="输入或粘贴一句话，也可以是一整段…" maxlength="6000" aria-label="原文"></textarea>
+        <div class="line">
+          <button data-act="paste" class="simple"><i data-lucide="clipboard-paste"></i>粘贴</button>
+          <button data-act="clear" class="plain">清空</button>
+          <small id="length"></small><span class="spacer"></span>
+          <button class="solid" data-act="explain" title="Ctrl + Enter">解读<i data-lucide="arrow-right"></i></button>
+        </div>
+      </div>
+      <div class="help"><div class="line"><b>在其他应用中拾取</b><span class="spacer"></span><button data-act="shortcuts" class="simple">设置快捷键</button></div><p id="keys"></p></div>
+      <button data-act="settings" id="model-label"></button>
+    </section>
+    <section id="workspace-source" aria-label="当前原文"></section>
+    <section id="synthesis" aria-label="综合答案" hidden></section>
+    <section id="answer" hidden aria-live="polite"></section>
+    <section id="activity" hidden>
+      <div class="line"><span class="dot"></span><span id="progress" role="status"></span><span class="spacer"></span><button class="outline" data-act="stop">停止</button></div>
+      <p id="partial" hidden></p>
+    </section>
+    <div id="dock" hidden>
+      <div id="suggestions"></div>
+      <form id="composer">
+        <div id="replying"></div>
+        <textarea aria-label="继续追问" placeholder="写下你的问题…" id="draft" rows="1" maxlength="2000"></textarea>
+        <div class="toolbar">
+          <button type="button" data-act="pickup"><i data-lucide="scan-text"></i>继续拾取</button>
+          <button type="button" data-act="refs"><i data-lucide="link-2"></i>引用</button>
+          <button type="button" data-act="export" title="导出当前主题"><i data-lucide="book-marked"></i>导出</button>
+          <span class="spacer"></span>
+          <button type="submit" id="send" title="发送追问，Shift + Enter 换行" aria-label="发送" disabled><i data-lucide="arrow-up"></i></button>
+        </div>
+      </form>
+    </div>
+  </section>
+</main>
+<button id="explain-selected" type="button" class="solid" data-act="selection" hidden>解释选中文字</button>
+<div id="status" role="status" hidden></div>
+<dialog id="modal"></dialog>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

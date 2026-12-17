@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>句读</title>
+  <defs>
+    <linearGradient id="green" x1=".2" y1="0" x2=".75" y2="1">
+      <stop stop-color="#0b9c7b"/><stop offset="1" stop-color="#00564c"/>
+    </linearGradient>
+    <path id="page" d="M59 39Q43 27 20 29Q16 30 16 35V85Q16 90 22 89Q43 88 59 99Z"/>
+  </defs>
+  <path fill="url(#green)" d="M64 1C92 1 106 1 116 12S127 36 127 64 127 106 116 116 92 127 64 127 22 127 12 116 1 92 1 64 1 22 12 12 36 1 64 1Z"/>
+  <g fill="#fffffa"><use href="#page"/><use href="#page" transform="translate(128 0) scale(-1 1)"/></g>
+  <circle cx="37" cy="60" r="9.7" fill="none" stroke="#006151" stroke-width="9"/>
+  <path fill="#006151" d="M90 46C97 46 101 50 101 58Q101 70 83 78L79 71Q86 67 86 64C76 61 77 46 90 46Z"/>
+</svg>

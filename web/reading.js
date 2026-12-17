@@ -1,0 +1,68 @@
+// 输入、当前页面和阅读位置属于同一个主题。只保留最近访问过的位置。
+export function openMode(topic){
+  if(!topic.active)return 'capture'
+  return topic.view?.mode || (topic.input?'capture':'read')
+}
+
+export function appendDefinition(existing,selected,limit=2000){
+  const question='“'+selected+'”在这里是什么意思？请结合上下文解释。'
+  const text=existing+(existing&&!existing.endsWith('\n')?'\n':'')+question
+  if(text.length>limit)throw Error('草稿长度已接近上限。请缩短草稿后再追加。')
+  return text
+}
+
+export class ReadingPosition {
+  constructor(source,answer,summary,editor){
+    this.source=source
+    this.answer=answer
+    this.summary=summary
+    this.editor=editor
+    this.page=null
+  }
+  remember(){
+    const page=this.page
+    if(!page)return
+    const {t,id,mode}=page
+    const view=t.view
+    if(mode==='capture'){
+      view.inputTop=this.source.scrollTop
+      view.inputCursor=this.source.selectionStart
+      return
+    }
+    const record={id,y:this.answer.scrollTop,
+      details:Array.from(this.answer.querySelectorAll('details'),node=>node.open),
+      cursor:this.editor.selectionStart}
+    view.spots=[record,...view.spots.filter(v=>v.id!==id)].slice(0,32)
+    const box=this.summary.querySelector('.s-text')
+    if(box&&!box.hidden)view.summaryTop=box.scrollTop
+  }
+  restore(t,mode,folded){
+    const view=t.view||={spots:[]}
+    view.mode=mode
+    view.folded=folded
+    const id=t.active
+    const page=this.page={t,id,mode}
+    if(mode==='capture'){
+      const cursor=view.inputCursor??t.input.length
+      this.source.setSelectionRange(cursor,cursor)
+      this.source.scrollTop=view.inputTop||0
+      return
+    }
+    const place=view.spots.find(v=>v.id===id)
+    if(place){
+      this.answer.querySelectorAll('details').forEach((node,j)=>{
+        if(j<place.details.length)node.open=place.details[j]
+      })
+    }
+    const pos=t.drafts[id]?.pos??place?.cursor??0
+    this.editor.setSelectionRange(pos,pos)
+    const apply=()=>{
+      if(this.page!==page)return
+      this.answer.scrollTop=place?.y||0
+      const box=this.summary.querySelector('.s-text')
+      if(box&&!box.hidden)box.scrollTop=view.summaryTop||0
+    }
+    apply()
+    requestAnimationFrame(apply)
+  }
+}

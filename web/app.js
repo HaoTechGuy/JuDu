@@ -1,0 +1,717 @@
+import {topic,fields,byId,captures,num,sourceOf,prepare,commit,draft,visit,openTerm,rewind,clip} from './scene'
+import {Library,exportMarkdown,hydrate} from './storage'
+import {createDrawer} from './motion'
+import {bindWindow} from './window'
+import {appendDefinition,ReadingPosition,openMode} from './reading'
+import {$,esc,i,icons,btn,summary,answer,dock,lens,merged,records,quote,nameOf} from './view'
+import lucideNotice from '../node_modules/lucide/LICENSE?raw'
+import mermaidNotice from '../node_modules/@mermaid-js/mermaid-base/LICENSE?raw'
+
+const host=window.chrome.webview
+const labBase='https://token.pjlab.org.cn/v1'
+const labModels=['deepseek-v4.1-flash','glm-5.3','glm-5.3-flash','qwen4-35b']
+const callbacks=new Map()
+let serial=0,t,library,config,mode,panel,busy,saveTimer,toastTimer,folded=false,labels=true,pin=true,focus=false
+let panelStack=[],selection='',returnAction,customField=''
+let prefs,started=false,changing=false,settingsRevision=0
+const storage=new Library(call,()=>({t,library,labels,pin,customField}))
+const drawer=createDrawer(host,$('#layout'),$('#lens'),$('#reader'))
+bindWindow(host,$('#bar'))
+let expanded=false
+function displayOriginal(){
+  const pane=$('#workspace-source')
+  if(!expanded||mode!=='read'||!active()){
+    pane.replaceChildren()
+    return
+  }
+  const current=active()
+  const original=sourceOf(t,current)
+  pane.innerHTML='<div class="line"><strong>阅读原文</strong><span class="spacer"></span><small>'+esc(nameOf(t,original))+'</small></div>'+
+    quote(original,labels,current.word)
+}
+function placeWindow(plan){
+  drawer.place(plan)
+  const changed=expanded!==plan.expanded
+  expanded=plan.expanded
+  document.documentElement.dataset.expanded=String(expanded)
+  const control=$('#bar [data-act="maximize"]')
+  const title=expanded?'还原为悬浮窗':'最大化'
+  control.title=title
+  control.setAttribute('aria-label',title)
+  control.innerHTML=i(expanded?'copy':'square')
+  if(changed&&started)displayOriginal()
+  icons()
+}
+const active=()=>byId(t,t.active)
+const $all=q=>document.querySelectorAll(q)
+const modelName=()=>config.model?(config.url===labBase?'PJLab · ':'')+config.model+' · '+(config.env?'本机环境变量':config.hasKey?'已保存密钥':'模型设置'):'配置 PJLab DeepInfer 或其他模型'
+const textInput=$('#draft')
+const source=$('#source')
+const position=new ReadingPosition(source,$('#answer'),$('#synthesis'),textInput)
+let filterTimer,elapsedTimer,stopRequested=false
+let received=0
+async function typeset(scope){
+  const areas=Array.from(scope.querySelectorAll('[data-formula]')).filter(el=>el.textContent.includes('\\'))
+  if(!areas.length)return
+  const {default:katex}=await import('katex')
+  await import('katex/dist/katex.min.css')
+  for(const el of areas)if(el.isConnected){
+    katex.render(el.textContent,el,{displayMode:true,throwOnError:false,trust:false,maxSize:10,maxExpand:300,strict:'error'})
+  }
+}
+function filterRecords(){
+  const results=$('#results')
+  if(!panel||!results)return
+  results.innerHTML=records(t,panel)
+  icons()
+}
+function call(op,args={}){
+  const id=++serial
+  return new Promise((resolve,reject)=>{
+    callbacks.set(id,{resolve,reject})
+    host.postMessage({op,id,...args})
+  })
+}
+function warn(text) {
+  const bar=$('#modal').open?$('#dialog-error'):$('#notice')
+  bar.textContent=text
+  bar.hidden=!text
+}
+function fail(err){warn(err.message||String(err))}
+function toast(text){
+  clearTimeout(toastTimer)
+  $('#status').textContent=text
+  $('#status').hidden=false
+  toastTimer=setTimeout(()=>$('#status').hidden=true,2300)
+}
+function store(force=false){
+  clearTimeout(saveTimer)
+  if(!started)return Promise.resolve()
+  position.remember()
+  return storage.save(force)
+}
+function deferStore(){
+  clearTimeout(saveTimer)
+  saveTimer=setTimeout(()=>store().catch(fail),480)
+}
+host.addEventListener('message',({data})=>{
+  if(data.op==='placement'){placeWindow(data.plan);return}
+  if(data.op==='progress'){
+    if(!busy||stopRequested)return
+    received=data.progress.received
+    const partial=$('#partial')
+    if(data.progress.preview){
+      const atEnd=partial.scrollHeight-partial.scrollTop-partial.clientHeight<15
+      partial.hidden=false
+      partial.textContent=data.progress.preview
+      if(atEnd)partial.scrollTop=partial.scrollHeight
+    }
+    return
+  }
+  if(data.op==='flush'){action({act:'exit'}).catch(fail);return}
+  if(data.op==='prepare-frame'){
+    document.fonts.ready.then(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      host.postMessage({op:'frame',epoch:data.epoch,id:++serial})
+    })))
+    return
+  }
+  if(data.op==='collapse'){action({act:data.tray?'tray':'mini'}).catch(fail);return}
+  if(data.op==='capture'){
+    if(!t||busy||changing||$('#modal').open){toast('请先完成当前操作，再拾取文字。');return}
+    offerCapture(data.text||t.input)
+    if(data.error)warn(data.error)
+    return
+  }
+  const c=callbacks.get(data.id)
+  if(!c)return
+  callbacks.delete(data.id)
+  if(data.error)c.reject(Error(data.error))
+  else c.resolve(data.value)
+})
+function setField(){
+  const builtIn=fields.includes(t.field)
+  $('#field').value=builtIn?t.field:'自定义'
+  $('#custom').hidden=$('#field').value!=='自定义'
+  $('#custom').value=builtIn?customField:t.field
+}
+function inputChanged(){
+  $('#length').textContent=source.value.length+' / 6000'
+  $('[data-act="explain"]').disabled=busy||!source.value.trim()
+}
+function sync(){
+  if(!active())return
+  const d=draft(t)
+  $('#send').disabled=busy||!d.text.trim()
+  $('#suggestions').hidden=!!d.text.trim()||busy
+  textInput.style.height='auto'
+  textInput.style.height=Math.min(100,textInput.scrollHeight)+'px'
+}
+function resume(){
+  if(!active()||mode==='capture'||$('#reader').hidden||busy)return
+  textInput.focus({preventScroll:true})
+  textInput.setSelectionRange(draft(t).pos,draft(t).pos)
+}
+function layout(){
+  for(const tab of ['history','tree','topics']){
+    const shown=panel?.view===tab || (tab==='history'&&panel?.view==='path')
+    $('#bar [data-act="'+tab+'"]').setAttribute('aria-expanded',String(shown))
+  }
+  $('#bar [data-act="pin"]').setAttribute('aria-pressed',String(pin))
+  $('#bar [data-act="pin"]').title=pin?'取消置顶':'置顶'
+}
+async function repaintSide(){
+  layout()
+  if(!panel)return
+  const view=panel.view
+  $('#lens').innerHTML=lens(t,library,panel,!!panelStack.length,labels,focus)
+  typeset($('#lens')).catch(fail)
+  icons()
+  if(view==='tree'){
+    const parent=$('#graph')
+    const {paintMap}=await import('./map')
+    if(parent.isConnected)await paintMap(t,parent,focus)
+  }else if(panel.scroll&&$('#lens .scroll'))$('#lens .scroll').scrollTop=panel.scroll
+  else if($('.entry.selected'))$('.entry.selected').scrollIntoView({block:'nearest'})
+}
+function openSide(view,id,remember=false){
+  if(remember&&panel)panelStack.push({...panel,scroll:$('#lens .scroll')?.scrollTop||0})
+  else panelStack=[]
+  panel={view,id}
+  drawer.move(true)
+  repaintSide().catch(fail)
+}
+function closeSide(){
+  panel=null;panelStack=[]
+  drawer.move(false)
+  layout()
+}
+function render(){
+  position.remember()
+  displayOriginal()
+  const capture=mode==='capture'
+  call('compact',{flag:capture}).catch(fail)
+  const n=active()
+  $('#bar [data-act="tree"]').hidden=!n
+  $('#subject span').textContent=t.name||'句读'
+  $('#capture').hidden=!capture
+  $('#answer').hidden=$('#dock').hidden=capture
+  $('#synthesis').hidden=capture||!t.summary.length
+  $('#model-label').innerHTML=i('settings-2')+esc(modelName())+i('chevron-right')
+  if(capture){
+    $('#pick-label').textContent=captures(t).length?'第 '+(captures(t).length+1)+' 次拾取':'读懂一段话'
+    $('[data-act="cancel-pick"]').hidden=!n
+    source.value=t.input
+    setField()
+    inputChanged()
+  }else{
+    $('#synthesis').innerHTML=summary(t,folded)
+    $('#answer').innerHTML=answer(t,n,labels)
+    typeset($('#answer')).catch(fail)
+    $('#answer').scrollTop=0
+    $('#suggestions').innerHTML=(n.suggestions||[]).slice(0,2).map((s,j)=>btn('suggest',esc(clip(s,19))+i('arrow-up-right'),'suggest',`data-index="${j}" title="${esc(s)}"`)).join('')
+    $('#replying').innerHTML=dock(t,draft(t))
+    textInput.value=draft(t).text
+    sync()
+  }
+  layout()
+  icons()
+  position.restore(t,mode,folded)
+}
+function showCapture(text){
+  closeSide()
+  const replace=t.input!==text
+  mode='capture'
+  t.input=text
+  warn('')
+  render()
+  source.focus()
+  if(replace){
+    source.setSelectionRange(text.length,text.length)
+    source.scrollTop=0
+  }
+  deferStore()
+}
+function offerCapture(text){
+  if(t.input.trim()&&text&&t.input!==text){
+    return dialog('已有未解读的文字','<p>要用刚刚取得的文字替换当前输入吗？取消后会保留原文。</p>','替换',()=>showCapture(text))
+  }
+  showCapture(text||t.input)
+}
+function read(n,{push=true,editing=false}={}){
+  if(push&&n.id!==t.active)visit(t,n.id)
+  closeSide()
+  mode='read'
+  render()
+  if(editing)resume()
+  deferStore()
+}
+function working(flag,message){
+  busy=flag
+  stopRequested=false
+  received=0
+  clearInterval(elapsedTimer)
+  $('#partial').hidden=true
+  $('#partial').textContent=''
+  $('#activity').hidden=!flag
+  $('#progress').textContent=message||''
+  if(flag){
+    const start=performance.now()
+    elapsedTimer=setInterval(()=>{
+      $('#progress').textContent=(received?'正在生成回答':message)+' · '+Math.floor((performance.now()-start)/1000)+' 秒'
+    },1000)
+  }
+  source.readOnly=textInput.readOnly=flag
+  $('#field').disabled=$('#custom').disabled=flag
+  if(mode==='capture')inputChanged()
+  else sync()
+}
+async function request(kind,value){
+  if(busy||!value.trim())return
+  if(kind==='capture'&&(!t.field.trim()||t.field==='自定义'))throw Error('请填写自定义领域。')
+  if(!config.url||(!config.hasKey&&!config.env&&!['localhost','127.0.0.1','[::1]'].includes(new URL(config.url).hostname)))return settings()
+  closeSide()
+  warn('')
+  const ref=kind==='ask'?draft(t).ref:null
+  const job=prepare(t,kind,value.trim(),ref)
+  working(true,kind==='ask'?'正在整理上下文':'正在解读原文')
+  try{
+    await store()
+    if(stopRequested)return
+    const result=await call('ask',{job})
+    if(stopRequested)return
+    const n=commit(t,job,result,ref)
+    folded=false
+    if(t.view)t.view.summaryTop=0
+    if(panel){
+      mode='read'
+      panel.scroll=$('#lens .scroll')?.scrollTop||0
+      render()
+      repaintSide().catch(fail)
+    }else read(n,{push:false})
+    await store()
+    if(kind==='ask'){
+      const excerpt=$('.fresh')
+      if(excerpt)excerpt.scrollIntoView({block:'nearest'})
+      toast('第 '+num(t,n)+' 问已保存，综合答案已更新。')
+    }
+  }finally{
+    working(false)
+    if(!changing&&!$('#modal').open){
+      await store()
+      host.postMessage({op:'settled',id:++serial})
+    }
+  }
+}
+function dialog(title,html,confirm,task){
+  const el=$('#modal')
+  el.innerHTML=`<form id="task"><div class="line"><h2>${title}</h2><span class="spacer"></span>${btn('dismiss',i('x'),'square','title="关闭"')}</div>
+    ${html}<p id="dialog-error" role="alert" hidden></p>
+    <footer>${btn('dismiss','取消')}${confirm?'<button class="solid" type="submit">'+confirm+'</button>':''}</footer></form>`
+  returnAction=task
+  icons()
+  el.showModal()
+}
+function readSettings(){
+  return {provider:$('#provider').value,url:$('#url').value.trim(),model:$('#model').value.trim(),token:$('#key').value.trim(),env:$('#env').checked,
+    erase:$('#erase').checked,json:$('#format').value==='json',schema:$('#format').value==='schema'}
+}
+function syncSettings(){
+  settingsRevision++
+  const base=$('#url').value.trim().replace(/\/+$/,'').replace(/\/chat\/completions$/,'')
+  const official=['https://api.deepseek.com','https://api.deepseek.com/v1'].includes(base)
+  const lab=base===labBase
+  const same=base===config.url&&config.hasKey&&$('#provider').value===config.provider
+  $('#env-name').textContent='使用本机 '+(lab?'DEEPINFER_API_KEY':'DEEPSEEK_API_KEY')
+  $('#env').closest('label').hidden=!official&&!lab
+  $('#env').disabled=lab?!config.hasLab:!config.hasEnv||!official
+  if($('#env').disabled)$('#env').checked=false
+  if(!same||$('#env').checked)$('#erase').checked=false
+  const clear=$('#erase').checked
+  $('#key').disabled=$('#env').checked||clear
+  if(clear)$('#key').value=''
+  $('#key').placeholder=clear?'保存后清除本机密钥':$('#env').checked?'使用本机环境变量':same?'留空保留已保存的密钥':lab?'在这里粘贴 PJLab DeepInfer 的 API Key':'填入 API Key，本机可留空'
+  $('[data-act=test]').disabled=clear
+  $('[data-act=models]').disabled=clear
+  $('[data-act="models"]').hidden=lab
+  if(lab){
+    const box=$('#models')
+    box.replaceChildren(...labModels.map(id=>new Option(id,id)),new Option('手动输入模型名称',''))
+    box.value=labModels.includes($('#model').value)?$('#model').value:''
+    box.hidden=false
+  }
+  $('#model').hidden=lab&&!!$('#models').value
+  $('#erase-row').hidden=!same||$('#env').checked
+  $('#format').disabled=official
+  if(official)$('#format').value='json'
+}
+function selectProvider(){
+  const provider=$('#provider').value
+  const presets={
+    deepinfer:[labBase,labModels[0],'json'],
+    deepseek:['https://api.deepseek.com','deepseek-flash','json'],
+    custom:['','','text']
+  }
+  const same=provider===config.provider
+  $('[data-act="keys"]').hidden=provider!=='deepinfer'
+  $('#models').hidden=true
+  const [url,model,format]=presets[provider]
+  $('#url').value=same?config.url:url
+  $('#model').value=same?config.model:model
+  $('#key').value=''
+  $('#env').checked=same?config.env:provider==='deepseek'?config.hasEnv:provider==='deepinfer'&&config.hasLab
+  $('#erase').checked=false
+  $('#format').value=same?(config.schema?'schema':config.json?'json':'text'):format
+  $('#test-result').textContent=''
+  syncSettings()
+}
+function settings(){
+  call('compact',{flag:false}).catch(fail)
+  dialog('模型设置',`<small>Pi · OpenAI Chat Completions 兼容接口</small>
+    <label for="provider">模型服务</label>
+    <select id="provider"><option value="deepinfer">PJLab · DeepInfer 推理平台</option>
+    <option value="deepseek">DeepSeek · 官方 API</option><option value="custom">其他兼容接口或本机模型</option></select>
+    ${btn('keys','打开密钥管理'+i('arrow-up-right'),'simple')}
+    <label for="url">接口地址（Base URL）</label><input id="url" type="url" required value="${esc(config.url)}" placeholder="填写接入说明里的接口地址">
+    <label for="key">API Key</label><input id="key" type="password" autocomplete="off">
+    <label class="inline"><input id="env" type="checkbox" ${config.env?'checked':''}><span id="env-name"></span></label>
+    <label id="erase-row" class="inline"><input id="erase" type="checkbox">清除已保存的密钥</label>
+    <div class="line model-head"><label for="model">模型名称</label><span class="spacer"></span>${btn('models','获取模型列表','simple')}</div>
+    <select id="models" aria-label="可用模型" hidden></select>
+    <input id="model" required placeholder="也可以直接填写模型 ID" value="${esc(config.model)}">
+    <label for="format">输出格式</label>
+    <select id="format"><option value="json">JSON 对象</option><option value="schema">JSON Schema（支持结构化输出的模型）</option><option value="text">依照提示词返回 JSON</option></select>
+    <p>密钥与历史由当前 Windows 账户加密保存。测试连接只发送公开例句。</p>
+    ${btn('test','测试连接','outline')}<span id="test-result"></span>
+    <details><summary>关于句读</summary><p>Windows 桌面阅读器 1.1.5 · Pi AI 1.10.0<br>本机资料目录 %LOCALAPPDATA%\\JuDuReader\\data</p>
+    <pre id="licenses"></pre></details>`,'保存设置',async()=>{
+      config=await call('settings',{config:readSettings()})
+      render()
+      toast('模型设置已保存。')
+    })
+  $('#licenses').textContent=lucideNotice+'\n'+mermaidNotice
+  $('#provider').value=config.provider
+  selectProvider()
+}
+async function switchTopic(next,index=-1){
+  if(changing)return
+  changing=true
+  $('#layout').inert=true
+  const old=t,prior=library
+  try{
+    await store()
+    const rows=library.filter((_,j)=>j!==index)
+    if(t.active||t.input||t.name)rows.unshift(await storage.archive(t))
+    const target=index<0?next:await storage.open(library[index])
+    t=target;library=rows
+    await store(true)
+    mode=openMode(t)
+    closeSide()
+    folded=!!t.view?.folded;focus=false
+    render()
+  }catch(error){
+    t=old;library=prior
+    throw error
+  }finally{changing=false;$('#layout').inert=false}
+}
+function newTopic(){
+  dialog('新建主题','<label for="newname">主题名称</label><input id="newname" maxlength="60" placeholder="留空时根据第一段原文命名"><p>每个主题独立保存。在拾取时选择领域。</p>','开始阅读',async()=>{
+    const next=topic(t.field,$('#newname').value.trim())
+    await switchTopic(next)
+  })
+}
+function showKeys(pickup,toggle){
+  $('#keys').textContent=(pickup?'选中文字，按 Ctrl + Alt + '+prefs.pickup+'。应用无法提供选区时，可复制后点击「粘贴」。':'拾取快捷键已被占用，可在这里更改。')+
+    (toggle?'Ctrl + Alt + '+prefs.toggle+' 唤出或收起。':'窗口快捷键已被占用。')+'点击「解读」才会发送文字。'
+}
+function shortcuts(){
+  const select=(key,title)=>'<label for="pref-'+key+'">'+title+'</label><select id="pref-'+key+'">'+
+    [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(c=>'<option value="'+c+'" '+(prefs[key]===c?'selected':'')+'>Ctrl + Alt + '+c+'</option>').join('')+'</select>'
+  dialog('快捷键设置',select('pickup','拾取选中文字')+select('toggle','唤出或收起窗口')+
+    '<p>如果快捷键已被其他应用占用，程序会保留原有设置。</p>','保存设置',async()=>{
+      prefs=await call('shortcut',{name:$('#pref-pickup').value,text:$('#pref-toggle').value})
+      showKeys(true,true);toast('快捷键已生效。')
+    })
+}
+async function action(d){
+  const act=d.act
+  if(act==='dismiss'){$('#modal').close();return}
+  if(act==='maximize'){drawer.settle();return call('maximize')}
+  if(act==='stop'){stopRequested=true;return call('cancel')}
+  if(act==='mini'||act==='tray'){
+    drawer.settle()
+    await store()
+    return call(act,{flag:!busy&&!changing&&!$('#modal').open})
+  }
+  if(act==='exit'){await store();host.postMessage({op:'exit',id:++serial});return}
+  if(changing||!started)return
+  if(act==='pin'){pin=!pin;await call('pin',{flag:pin});layout();return deferStore()}
+  if(busy&&!d.preview&&!['history','path','tree','preview','compare','copy','copy-all','fold','list-next','list-prev','focus','lens-back','close'].includes(act)){
+    toast('正在生成回答。可以回顾历史，或点击「停止」。');return
+  }
+  warn('')
+  if(d.preview)return openSide(d.preview==='root'?'path':'preview',d.preview,true)
+  switch(act){
+    case 'keys':return call('keys')
+    case 'models':{
+      const control=$('[data-act="models"]')
+      control.disabled=true
+      control.textContent='正在获取…'
+      const box=$('#models')
+      const before=readSettings()
+      const version=settingsRevision
+      try{
+        const ids=await call('models',{config:before})
+        if(!box.isConnected||settingsRevision!==version)return
+        box.replaceChildren(new Option('请选择模型（'+ids.length+' 个）',''),...ids.map(id=>new Option(id,id)))
+        box.hidden=false
+        if(ids.length===1){box.value=ids[0];$('#model').value=ids[0]}
+        else box.focus()
+      }finally{if(control.isConnected)control.disabled=$('#erase').checked;control.textContent='获取模型列表'}
+      break
+    }
+    case 'test': {
+      const out=$('#test-result')
+      const control=$('[data-act="test"]')
+      const version=settingsRevision
+      control.disabled=true
+      out.textContent='正在连接…'
+      try{
+        const r=await call('test',{config:readSettings()})
+        if(version===settingsRevision&&out.isConnected)out.textContent='已连接 · '+clip(r.meaning,38)
+      } finally{if(control.isConnected)control.disabled=$('#erase').checked;if(out.textContent==='正在连接…')out.textContent=''}
+      break
+    }
+    case 'settings':return settings()
+    case 'shortcuts':return shortcuts()
+    case 'export':{
+      if(!active())throw Error('当前主题还没有阅读记录。')
+      const saved=await call('export',{name:t.name,text:exportMarkdown(t)})
+      if(saved)toast('主题已导出为 Markdown 文件。')
+      return
+    }
+    case 'pickup':return showCapture(t.input)
+    case 'cancel-pick':return read(active())
+    case 'paste': {
+      const text=await call('paste')
+      if(!text.trim())throw Error('剪贴板中没有文字。')
+      if(text.length>6000)throw Error('文字超过 6000 字，请缩短选区。')
+      return offerCapture(text)
+    }
+    case 'clear':return showCapture('')
+    case 'explain':return request('capture',t.input)
+    case 'suggest': {
+      const value=active().suggestions[Number(d.index)]
+      textInput.value=value
+      draft(t).text=value
+      draft(t).pos=value.length
+      return request('ask',value)
+    }
+    case 'term':{
+      const src=byId(t,d.source)
+      const n=src.terms[Number(d.index)]
+      openTerm(t,src,n)
+      return read(active(),{push:false})
+    }
+    case 'selection':{
+      draft(t).text=appendDefinition(draft(t).text,selection,textInput.maxLength)
+      draft(t).pos=draft(t).text.length
+      $('#explain-selected').hidden=true
+      textInput.value=draft(t).text
+      sync();resume();deferStore()
+      break
+    }
+    case 'labels':labels=!labels;render();repaintSide().catch(fail);return deferStore()
+    case 'fold':
+      position.remember()
+      t.view.folded=folded=!folded
+      $('#synthesis').innerHTML=summary(t,folded)
+      if(!folded)$('#synthesis .s-text').scrollTop=t.view.summaryTop||0
+      icons();deferStore();break
+    case 'copy-all':await call('copy',{text:merged(t.summary)});return toast('已复制综合答案。')
+    case 'copy':{
+      const n=byId(t,d.id)
+      await call('copy',{text:[n.title,n.text,n.formula,n.key,...(n.background||[]).map(b=>b.title+'\n'+b.text)].filter(Boolean).join('\n\n')})
+      return toast('已复制回答。')
+    }
+    case 'topics':case 'history':case 'path':case 'tree':case 'refs':case 'compare':
+      if(panel?.view===act&&d.tab)return
+      if(panel?.view===act)return closeSide()
+      if(!active()&&['path','tree'].includes(act))return openSide('topics')
+      if(act==='history'&&!active())return openSide('topics')
+      return openSide(act)
+    case 'focus':focus=!focus;return repaintSide()
+    case 'list-next':case 'list-prev':
+      panel.index=Math.max(0,(panel.index||0)+(act==='list-next'?1:-1))
+      filterRecords()
+      return
+    case 'preview':return openSide('preview',d.id,true)
+    case 'lens-back':panel=panelStack.pop();return repaintSide()
+    case 'close':closeSide();if(active()&&draft(t).text)resume();return
+    case 'continue':return read(byId(t,panel.id),{editing:true})
+    case 'back':visit(t,t.trail.pop(),false);return read(active(),{push:false,editing:true})
+    case 'ref':case 'unref':
+      draft(t).ref=act==='ref'?d.id:null
+      closeSide()
+      mode='read';render();resume();return deferStore()
+    case 'new':return newTopic()
+    case 'resume':return switchTopic(null,Number(d.index))
+    case 'rename':return dialog('重命名主题','<label for="newname">主题名称</label><input id="newname" maxlength="60" required value="'+esc(t.name)+'">','保存',async()=>{
+      const name=$('#newname').value.trim()
+      if(!name)throw Error('请填写主题名称。')
+      t.name=t.nodes[0].title=t.nodes[0].label=name
+      await store(true);render();await repaintSide()
+    })
+    case 'star':{
+      const target=d.index===undefined?t:library[Number(d.index)]
+      target.star=!target.star
+      await store(true)
+      return repaintSide()
+    }
+    case 'archive':
+      return dialog('结束主题？','<p>原文、草稿、提问和回答都会保存在本机，可以从主题菜单重新打开。</p>','结束并保存',async()=>{
+        await switchTopic(topic(t.field));openSide('topics')
+      })
+    case 'delete':
+      return dialog('移入回收站？','<p>可以在主题菜单的回收站里恢复「'+esc(library[d.index].name)+'」。</p>','移入回收站',async()=>{
+        library[d.index].removed=true;await store(true);await repaintSide()
+      })
+    case 'undelete':library[d.index].removed=false;await store(true);return repaintSide()
+    case 'purge':
+      return dialog('永久删除主题？','<p>将从新版资料库中删除「'+esc(library[d.index].name)+'」。已导出的文件和旧版资料不受影响。</p>','永久删除',async()=>{
+        library.splice(Number(d.index),1);await store(true);await store(true);await repaintSide()
+      })
+    case 'restore':{
+      const target=panel.id
+      return dialog('回到第 '+num(t,byId(t,target))+' 问？','<p>后续解读只参考这一步之前的内容和这次回答。完整进度保留在主题菜单。</p>','回到这里',async()=>{
+        const branch=rewind(t,target)
+        await switchTopic(branch)
+      })
+    }
+  }
+}
+
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-act],[data-preview]')
+  if(el)action({...el.dataset,tab:!!el.closest('.modes')}).catch(fail)
+})
+$('#composer').addEventListener('submit',e=>{e.preventDefault();request('ask',textInput.value).catch(fail)})
+$('#modal').addEventListener('submit',async e=>{
+  e.preventDefault()
+  const submit=e.submitter
+  if(submit)submit.disabled=true
+  try{await returnAction();$('#modal').close()}catch(error){fail(error)}
+  finally{if(submit)submit.disabled=false}
+})
+$('#modal').addEventListener('close',()=>{
+  $('#modal').replaceChildren()
+  call('compact',{flag:mode==='capture'}).catch(fail)
+})
+document.addEventListener('input',e=>{
+  const input=e.target
+  if(input===textInput){
+    draft(t).text=input.value;draft(t).pos=input.selectionStart;sync();deferStore()
+  }else if(input===source){t.input=input.value;inputChanged();deferStore()}
+  else if(input.id==='field'||input.id==='custom'){
+    const custom=$('#field').value==='自定义'
+    $('#custom').hidden=!custom
+    customField=$('#custom').value
+    t.field=custom?(customField.trim()||'自定义'):$('#field').value
+    deferStore()
+  }else if(input.id==='provider'){
+    selectProvider()
+  }else if(input.id==='models'){
+    settingsRevision++
+    $('#model').value=input.value
+    $('#model').hidden=$('#url').value.trim()===labBase&&!!input.value
+    if(!input.value)$('#model').focus()
+    $('#test-result').textContent=''
+  }else if(['url','model','key','env','format','erase'].includes(input.id)){
+    if(input.id==='url')$('#key').value=''
+    if(['url','key','env'].includes(input.id))$('#models').hidden=true
+    $('#test-result').textContent=''
+    syncSettings()
+  }else if(input.id==='topic-search'){
+    const query=input.value.trim().toLocaleLowerCase()
+    $all('[data-archived]').forEach(row=>{
+      const a=library[row.dataset.archived]
+      row.hidden=![a.name,a.field].join(' ').toLocaleLowerCase().includes(query)
+    })
+    $('#no-topics').hidden=!!$('[data-archived]:not([hidden])')
+  }else if(input.id==='find'){
+    panel.query=input.value;panel.index=0
+    clearTimeout(filterTimer)
+    filterTimer=setTimeout(filterRecords,130)
+  }
+})
+textInput.addEventListener('blur',()=>{if(active())draft(t).pos=textInput.selectionStart})
+document.addEventListener('keydown',e=>{
+  if(e.isComposing||e.keyCode===229||$('#modal').open)return
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'&&started&&!changing){
+    e.preventDefault()
+    const view=active()?'history':'topics'
+    if(panel?.view!==view)openSide(view)
+    const search=$('#find')||$('#topic-search')
+    if(search){search.focus({preventScroll:true});search.select()}
+    return
+  }
+  if(e.key==='Escape'){
+    e.preventDefault()
+    action({act:panel?'close':mode==='capture'&&active()?'cancel-pick':'mini'}).catch(fail)
+  }
+  if(e.key==='Enter'){
+    if(e.target===source&&e.ctrlKey){e.preventDefault();action({act:'explain'}).catch(fail)}
+    if(e.target===textInput&&!e.shiftKey){e.preventDefault();request('ask',textInput.value).catch(fail)}
+    if(e.target.matches('[data-preview]'))action(e.target.dataset).catch(fail)
+  }
+})
+document.addEventListener('pointerup',e=>{
+  const popup=$('#explain-selected')
+  if(e.target.closest('#explain-selected'))return
+  popup.hidden=true
+  if(!e.target.closest('#answer,#workspace-source')||busy)return
+  const text=getSelection().toString().trim()
+  if(!text||text.length>250)return
+  selection=text
+  popup.textContent=draft(t).text?'追加到草稿':'解释选中文字'
+  popup.hidden=false
+  const bounds=$('#reader').getBoundingClientRect()
+  popup.style.left=Math.min(bounds.right-popup.offsetWidth-8,Math.max(bounds.left+8,e.clientX))+'px'
+  popup.style.top=Math.max(8,e.clientY-50)+'px'
+})
+async function start(){
+  const initial=await call('load')
+  placeWindow(initial.plan)
+  config=initial.config
+  prefs=initial.prefs
+  const state=await storage.load(initial)
+  ;({t,library,labels,pin,customField}=state)
+  mode=openMode(t)
+  folded=!!t.view?.folded
+  $('#field').innerHTML=fields.map(v=>'<option>'+v+'</option>').join('')
+  showKeys(initial.pickup,initial.toggle)
+  await call('pin',{flag:pin})
+  if(!initial.workspace&&initial.state)await storage.save(true)
+  render()
+  if(mode==='capture')source.focus()
+  started=true
+  await call('ready')
+}
+start().catch(async error=>{
+  fail(error)
+  await call('startup-error')
+  if(!started&&storage.loadingInput){
+    dialog('最近的输入记录无法读取','<p>已确认阅读记录可以打开。继续后会单独保留受损的加密文件，并打开最近一次完整保存的主题。最后编辑的草稿可能无法恢复。</p>','打开已保存的主题',async()=>{
+      await call('preserve-input')
+      location.reload()
+    })
+    return
+  }
+  if(!started&&await call('hasPrevious')){
+    dialog('无法打开阅读记录','<p>上一次成功保存的副本仍在。恢复后会回到上次保存的进度。</p>','恢复副本',async()=>{
+      const original=JSON.parse(await call('previous'))
+      hydrate(original,null)
+      await call('recover')
+      location.reload()
+    })
+  }
+})

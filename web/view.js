@@ -1,0 +1,178 @@
+import {createIcons,BookOpenText,Pin,Minus,Square,Settings2,History,X,ChevronDown,ChevronRight,ChevronLeft,
+  GripHorizontal,ArrowRight,ArrowLeft,ArrowUp,ArrowUpRight,ScanText,Link2,ClipboardPaste,TextQuote,
+  Copy,Check,Plus,Route,CornerDownRight,GitFork,Search,Archive,Undo2,BookMarked,Lightbulb} from 'lucide'
+import {byId,captures,num,questions,sourceOf,isQuestion,related,align,clip,childrenOf} from './scene.js'
+export const $=s=>document.querySelector(s)
+export const icons=()=>createIcons({icons:{BookOpenText,Pin,Minus,Square,Settings2,History,X,ChevronDown,ChevronRight,ChevronLeft,
+  GripHorizontal,ArrowRight,ArrowLeft,ArrowUp,ArrowUpRight,ScanText,Link2,ClipboardPaste,TextQuote,
+  Copy,Check,Plus,Route,CornerDownRight,GitFork,Search,Archive,Undo2,BookMarked,Lightbulb},attrs:{'aria-hidden':'true','stroke-width':1.8}})
+export const esc=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
+export const i=name=>`<i data-lucide="${name}"></i>`
+export const btn=(act,text,cls='plain',attr='')=>`<button type="button" class="${cls}" data-act="${act}" ${attr}>${text}</button>`
+export const preview=(id,text,cls='simple',tip='')=>btn('preview',text,cls,`data-id="${id}" title="${esc(tip)}"`)
+export const nameOf=(t,n)=>isQuestion(n)?'第 '+num(t,n)+' 问':n.type==='source'?'第 '+(captures(t).indexOf(n)+1)+' 次拾取':n.type==='term'?clip(n.word,10):'主题起点'
+export const merged=parts=>parts.map(p=>p.text).join('\n')
+export function summary(t,collapsed) {
+  const items=questions(t)
+  const paragraphs=t.summary.map(p=>{
+    const refs=(p.refs.length>4?btn('history','…','cite','title="查看相关问题"'):'')+
+      p.refs.slice(-4).map(r=>preview(items[r-1].id,r,'cite',items[r-1].title)).join('')
+    const fresh=t.previous.length&&p.refs.includes(items.length)&&!t.previous.some(x=>x.text===p.text)
+    return `<p><span class="${fresh?'fresh':''}">${esc(p.text)}</span>${refs}</p>`
+  }).join('')
+  return `<div class="line top-line">${btn('fold',i('book-open-text')+'综合答案'+i('chevron-down'),'fold','aria-expanded="'+(!collapsed)+'"')}
+    <span class="meta">${items.length} 次追问</span><span class="spacer"></span>
+    ${t.previous.length?btn('compare','查看变化','compare'):''}
+    ${btn('copy-all',i('copy'),'square','aria-label="复制综合答案" title="复制综合答案"')}</div>
+    <div class="s-text" ${collapsed?'hidden':''}>${paragraphs}</div>`
+}
+
+function terms(text,src,marked) {
+  const list=src.terms.map((t,index)=>({...t,index})).sort((a,b)=>b.word.length-a.word.length)
+  const out=[]
+  let cursor=0
+  while(cursor<text.length){
+    let next=text.length,match
+    for(const entry of list){
+      const index=text.indexOf(entry.word,cursor)
+      if(index>=cursor && index<next){next=index;match=entry}
+    }
+    out.push(esc(text.slice(cursor,next)))
+    if(!match)break
+    out.push(btn('term',esc(match.word),'word'+(marked===match.word?' marked':''),`data-source="${src.id}" data-index="${match.index}" title="${esc(match.definition)}"`))
+    cursor=next+match.word.length
+  }
+  return out.join('')
+}
+export function quote(src,labels,word='') {
+  const spans=align(src.original,src.groups).map(([part,role],j)=>{
+    if(!role)return `<span class="separator">${esc(part)}</span>`
+    return `<span class="group g${j%5}"><small class="role">${esc(role)}</small><span>${terms(part,src,word)}</span></span>`
+  }).join('')
+  const chips=src.terms.map((v,j)=>btn('term',esc(v.word),'smallbtn',`data-index="${j}" data-source="${src.id}" title="${esc(v.definition)}"`)).join('')
+  return `<div class="quote"><div class="line"><span class="domain">${esc(src.field)}</span><span class="spacer"></span>
+    ${btn('labels','句子提示<span class="toggle"></span>','togglewrap'+(labels?' checked':''),'aria-pressed="'+labels+'"')}</div>
+    <div class="phrases">${labels?'<div class="sentence annotated">'+spans+'</div>':terms(src.original,src,word)}</div>
+    ${chips?'<div class="words">'+chips+'</div>':''}</div>`
+}
+function response(t,n) {
+  const src=sourceOf(t,n)
+  const extra=n.background?.length?`<section class="background"><strong>${i('lightbulb')}补充知识</strong>
+    ${n.background.map((a,j)=>`<details ${j===0&&n.type==='source'?'open':''}><summary>${esc(a.title)}</summary><p>${terms(a.text,src)}</p></details>`).join('')}</section>`:''
+  return `<p class="prose">${terms(n.text,src)}</p>
+    ${n.formula?`<div class="math" data-formula>${esc(n.formula)}</div>`:''}
+    ${n.key!==n.text?`<p class="conclusion">${n.type==='term'?'<b>在这句话里</b> ':''}${terms(n.key,src)}</p>`:''}${extra}`
+}
+export function answer(t,n,labels){
+  const parent=byId(t,n.parent)
+  const ref=byId(t,n.ref)
+  const src=sourceOf(t,n)
+  const origin=parent&&parent!==src&&parent.type!=='topic'?preview(parent.id,i('corner-down-right')+esc(nameOf(t,parent)),'origin-btn',parent.title):''
+  const cross=ref?preview(ref,i('link-2')+'引用'+nameOf(t,ref),'origin-btn amber',ref.title):''
+  const head=n.type==='source'?'整段意思':esc(n.title)
+  return `<div class="line answerhead"><strong>${esc(nameOf(t,n))}</strong>${origin}${cross}<span class="spacer"></span>
+    ${n.type!=='source'?preview(src.id,i('text-quote')+'原文','origin-btn'):''}
+    ${btn('copy',i('copy'),'square',`data-id="${n.id}" aria-label="复制回答" title="复制回答"`)}</div>
+    ${n.type==='source'?quote(n,labels):''}
+    <h2>${head}${n.english&&n.english!==n.word?`<span class="en">${esc(n.english)}</span>`:''}</h2>
+    ${response(t,n)}`
+}
+export function dock(t,d){
+  const prev=byId(t,t.trail.at(-1))
+  const n=byId(t,t.active)
+  const ref=byId(t,d.ref)
+  const back=prev?btn('back',i('arrow-left')+'回到'+esc(nameOf(t,prev))+(t.drafts[prev.id]?.text?' · 草稿':''),'return'):''
+  return preview(n.id,'接着'+esc(nameOf(t,n))+i('chevron-right'),'respond',n.title)+
+    (ref?`<span class="refpill">${preview(ref,'引用'+nameOf(t,ref),'plain',ref.title)}${btn('unref',i('x'),'square','title="取消引用"')}</span>`:'')+back
+}
+const searchCache=new WeakMap()
+function match(n,query){
+  if(!query)return true
+  if(!searchCache.has(n))searchCache.set(n,[n.original,n.title,n.text,n.key,n.formula].join(' ').toLocaleLowerCase())
+  return searchCache.get(n).includes(query)
+}
+export function records(t,page){
+  const reference=page.view==='refs',query=(page.query||'').trim().toLocaleLowerCase()
+  const list=[]
+  for(let k=t.nodes.length-1;k>0;k--){
+    const n=t.nodes[k]
+    if(reference&&(!isQuestion(n)||n.id===t.active))continue
+    if(match(n,query)||match(sourceOf(t,n),query))list.push(n)
+  }
+  const size=32
+  const last=Math.max(0,Math.ceil(list.length/size)-1)
+  const index=Math.min(page.index||0,last)
+  const group=new Map()
+  for(const n of list.slice(index*size,(index+1)*size)){
+    const src=sourceOf(t,n)
+    if(!group.has(src))group.set(src,[])
+    if(n!==src)group.get(src).push(n)
+  }
+  const body=Array.from(group,([src,members])=>{
+    return `<section class="cluster"><div class="line">${preview(src.id,nameOf(t,src)+' · '+esc(src.label)+i('arrow-up-right'),'clusterhead')}</div>
+      ${members.map(n=>{
+        const parent=byId(t,n.parent)
+        return `<div class="entry ${t.active===n.id?'selected':''}" data-id="${n.id}">
+        <button class="item" data-act="preview" data-id="${n.id}">
+          <span class="ord">${isQuestion(n)?num(t,n):i('book-marked')}</span>
+          <span class="stacked"><b>${esc(n.title)}</b><span>${esc(n.key)}</span><small>${parent!==src?'接着'+esc(nameOf(t,parent))+' · ':''}${esc(n.relation)}${n.ref?' · 引用'+nameOf(t,byId(t,n.ref)):''}${t.drafts[n.id]?.text?' · 草稿':''}</small></span>
+          ${reference?'':i('chevron-right')}</button>${reference?btn('ref','引用','smallbtn','data-id="'+n.id+'"'):''}</div>`
+      }).join('')}</section>`
+  }).join('')
+  const pager=last?`<div class="pager">${btn('list-prev',i('chevron-left')+'上一页','plain',index?'':'disabled')}
+    <small>${index+1} / ${last+1} 页 · 共 ${list.length} 条</small>
+    ${btn('list-next','下一页'+i('chevron-right'),'plain',index<last?'':'disabled')}</div>`:''
+  return `<div class="scroll listings">${body}<div id="empty" ${body?'hidden':''}>${query?'没有匹配的记录':'暂无相关记录'}</div></div>${pager}`
+}
+function route(t){
+  const list=related(t,t.active).filter(n=>n.type!=='topic')
+  return `<div class="scroll recap"><small>本次主题</small><h3>${esc(t.name)}</h3>
+    ${list.map(n=>`<button class="step ${n.id===t.active?'at':''}" data-act="preview" data-id="${n.id}">
+    <span class="ord">${isQuestion(n)?num(t,n):i('book-open-text')}</span><span class="stacked"><small>${esc(n.relation||nameOf(t,n))}${n.ref?' · 引用'+nameOf(t,byId(t,n.ref)):''}</small>
+    <b>${esc(n.title)}</b><span>${esc(n.key)}</span></span></button>`).join('')}
+    ${btn('tree','查看其他分支'+i('arrow-up-right'),'simple')}</div>`
+}
+function archive(t,library) {
+  const entries=library.map((a,j)=>({a,j})).sort((x,y)=>Number(y.a.star)-Number(x.a.star)||y.a.clock-x.a.clock)
+  const row=({a,j})=>{
+    const attr='data-index="'+j+'"'
+    const text=`<span>${esc(a.name||'未命名主题')}<small>${esc(a.field)} · ${a.count} 问 · ${new Date(a.clock).toLocaleDateString('zh-CN')}</small></span>`
+    const controls=a.removed?text+btn('undelete','恢复','simple',attr)+btn('purge','永久删除','plain',attr):
+      btn('star',i('book-marked'),'square '+(a.star?'starred':''),attr+' aria-pressed="'+a.star+'" title="收藏主题"')+
+      btn('resume',text+i('arrow-up-right'),'saved',attr)+btn('delete',i('x'),'square','title="移入回收站" '+attr)
+    return `<div class="line saved-row" data-archived="${j}">${controls}</div>`
+  }
+  const deleted=entries.filter(v=>v.a.removed)
+  return `<div class="scroll review"><small>正在阅读</small>
+    <div class="line"><h2>${esc(t.name||'新主题')}</h2>${btn('rename','重命名','simple')}</div>
+    <p>${esc(t.field)} · ${captures(t).length} 次拾取 · ${questions(t).length} 次追问</p>
+    <div class="actions">${btn('new',i('plus')+'新建主题','solid')}${t.active?btn('archive',i('archive')+'结束主题','outline'):''}</div>
+    <div class="actions">${btn('shortcuts','快捷键设置','simple')}${t.active?btn('export','导出 Markdown','simple'):''}</div>
+    ${library.length?'<div class="divider"></div><small>本机历史</small><div class="search">'+i('search')+'<input id="topic-search" type="search" placeholder="搜索主题名或领域"></div>':''}
+    ${entries.filter(v=>!v.a.removed).map(row).join('')}
+    <p id="no-topics" hidden>没有匹配的主题</p>
+    ${deleted.length?`<details><summary>回收站（${deleted.length}）</summary>${deleted.map(row).join('')}</details>`:''}</div>`
+}
+export function lens(t,library,panel,previous,labels,focus){
+  const {view,id}=panel
+  const title={history:'追问记录',path:'追问记录',tree:'追问记录',refs:'引用到下一问',preview:'回答对照',compare:'综合答案的变化',topics:'阅读主题'}
+  let html=`<header>${previous?btn('lens-back',i('chevron-left'),'square','title="返回"'):''}<h2>${title[view]}</h2><span class="spacer"></span>${btn('close',i('x'),'square','title="关闭侧栏"')}</header>`
+  if(['history','path','tree'].includes(view)){
+    html+='<div class="modes">'+[['history','history','历史'],['path','route','思路'],['tree','git-fork','追问树']].map(([k,ico,title])=>btn(k,i(ico)+title,view===k?'picked':'')).join('')+'</div>'
+  }
+  if(view==='history'||view==='refs')html+='<div class="search">'+i('search')+'<input id="find" type="search" value="'+esc(panel.query)+'" placeholder="搜索原文、问题或回答"></div><div id="results">'+records(t,panel)+'</div>'
+  if(view==='path')html+=route(t)
+  if(view==='tree')html+='<div class="graphbar">'+btn('focus',i('route')+(focus?'显示整棵树':'只看相关问题'),'simple')+'<small>点节点查看回答</small></div><div id="graph" class="scroll"></div><div class="key"><span>当前分支</span><span>引用关系</span></div>'
+  if(view==='topics')html+=archive(t,library)
+  if(view==='compare')html+='<div class="scroll review"><small>追问之前</small><p>'+esc(merged(t.previous))+'</p><div class="divider"></div><small>本次更新</small><p>'+t.summary.map(p=>!t.previous.some(v=>v.text===p.text)?'<mark>'+esc(p.text)+'</mark>':esc(p.text)).join('')+'</p></div><footer>'+preview(t.updated,'对照这次回答'+i('arrow-right'),'solid')+'</footer>'
+  if(view==='preview'){
+    const n=byId(t,id)
+    const same=t.active===id
+    const children=childrenOf(t,id)
+    html+=`<div class="scroll review">${answer(t,n,labels)}
+      ${children.length?`<div class="next"><small>从这里问过</small>${children.map(v=>preview(v.id,esc(v.title)+i('arrow-up-right'),'next-btn')).join('')}</div>`:''}
+      ${isQuestion(n)&&n!==questions(t).at(-1)?btn('restore',i('undo-2')+'回到'+nameOf(t,n)+'时的进度','restore'):''}</div>
+      <footer>${same?btn('continue','回到阅读','solid'):((isQuestion(n)&&t.active?btn('ref',i('link-2')+'引用这条回答','outline','data-id="'+id+'"'):'')+btn('continue','从这里追问','solid'))}</footer>`
+  }
+  return html
+}

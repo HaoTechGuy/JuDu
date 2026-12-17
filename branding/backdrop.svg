@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 160 160">
+  <defs>
+    <path id="body" d="M80 18C107 18 121 18 131.5 28.5S142 53 142 80 142 121 131.5 131.5 107 142 80 142 39 142 28.5 131.5 18 107 18 80 18 39 28.5 28.5 53 18 80 18Z"/>
+    <filter id="ambient" x="-24%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="5.5"/>
+    </filter>
+    <filter id="near" x="-16%" y="-16%" width="135%" height="135%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="1.75"/>
+    </filter>
+  </defs>
+  <use href="#body" transform="translate(0 6)" fill="#051d1b" opacity=".29" filter="url(#ambient)"/>
+  <use href="#body" transform="translate(0 2)" fill="#05231f" opacity=".32" filter="url(#near)"/>
+  <use href="#body" fill="#ffffff" stroke="#ffffff" stroke-width="5" opacity=".86"/>
+</svg>

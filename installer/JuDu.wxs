@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="句读" Language="2052" Codepage="936" Version="$(var.Version)"
+    Manufacturer="句读" UpgradeCode="34A12D4C-F905-4467-82B7-5C15F0879A00">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited"
+       Platform="x64" SummaryCodepage="936" Description="句读桌面阅读器"/>
+    <MajorUpgrade DowngradeErrorMessage="当前账户已安装更新版本的句读。" Schedule="afterInstallInitialize"/>
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high"/>
+    <Icon Id="Reader.ico" SourceFile="obj\reader.ico"/>
+    <Property Id="ARPPRODUCTICON" Value="Reader.ico"/>
+    <Property Id="ARPINSTALLLOCATION" Secure="yes"/>
+    <SetProperty Id="ARPINSTALLLOCATION" Value="[APPROOT]" After="CostFinalize" Sequence="execute"/>
+    <Property Id="ARPNOMODIFY" Value="1"/>
+    <Condition Message="请在 64 位 Windows 10 或 Windows 11 上安装句读。">Installed OR (VersionNT64 AND VersionNT &gt;= 603)</Condition>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="LOCALPROGRAMS" Name="Programs">
+          <Directory Id="APPROOT" Name="JuDuReader">
+            <Component Id="DesktopReader" Guid="53405537-3B13-495F-B7CA-B6A983107D2C" Win64="yes">
+              <File Id="AppFile" Name="JuDu.exe" Source="bin\JuDu.exe"/>
+              <File Id="Help" Name="使用说明.md" Source="README.md"/>
+              <RegistryValue Root="HKCU" Key="Software\JuDuReader" Name="Version" Type="string" Value="$(var.Version)" KeyPath="yes"/>
+              <RemoveFolder Id="AppFiles" Directory="APPROOT" On="uninstall"/>
+              <RemoveFolder Id="EmptyPrograms" Directory="LOCALPROGRAMS" On="uninstall"/>
+            </Component>
+            <Directory Id="RUNTIME" Name="engine">
+              <Component Id="NodeEngine" Guid="034DDCDB-6C2A-4BDF-8503-5AEC47A7B526" Win64="yes">
+                <File Id="Node" Source="obj\engine\node.exe"/>
+                <File Id="NodeNotice" Name="Node-LICENSE.txt" Source="obj\node-license.txt"/>
+                <RegistryValue Root="HKCU" Key="Software\JuDuReader" Name="Engine" Type="string" Value="24.18.0" KeyPath="yes"/>
+                <RemoveFolder Id="EngineFolder" On="uninstall"/>
+              </Component>
+            </Directory>
+          </Directory>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Component Id="Menus" Guid="00D60783-5448-4967-94DF-10634B747C29" Win64="yes">
+          <Shortcut Id="OpenReader" Name="句读" Description="打开句读悬浮窗" Target="[APPROOT]JuDu.exe" WorkingDirectory="APPROOT" Icon="Reader.ico"/>
+          <RegistryValue Root="HKCU" Key="Software\JuDuReader" Name="Shortcut" Type="integer" Value="1" KeyPath="yes"/>
+        </Component>
+      </Directory>
+    </Directory>
+    <Feature Id="Main" Title="句读" Level="1">
+      <ComponentRef Id="DesktopReader"/>
+      <ComponentRef Id="NodeEngine"/>
+      <ComponentRef Id="Menus"/>
+    </Feature>
+    <UI>
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Microsoft YaHei UI" Size="9"/>
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Microsoft YaHei UI" Size="12"/>
+      <TextStyle Id="WixUI_Font_Title" FaceName="Microsoft YaHei UI" Size="9" Bold="yes"/>
+      <DialogRef Id="ErrorDlg"/>
+      <DialogRef Id="FatalError"/>
+      <DialogRef Id="FilesInUse"/>
+      <DialogRef Id="MsiRMFilesInUse"/>
+      <DialogRef Id="PrepareDlg"/>
+      <DialogRef Id="ProgressDlg"/>
+      <DialogRef Id="UserExit"/>
+      <DialogRef Id="ResumeDlg"/>
+      <TextStyle Id="Normal" FaceName="Microsoft YaHei UI" Size="9"/>
+      <TextStyle Id="Heading" FaceName="Microsoft YaHei UI" Size="15" Bold="yes"/>
+      <Property Id="DefaultUIFont" Value="Normal"/>
+      <Dialog Id="Welcome" Width="340" Height="185" Title="句读安装程序">
+        <Control Id="Headline" Type="Text" X="20" Y="18" Width="290" Height="27" Text="{\Heading}安装句读 $(var.Version)"/>
+        <Control Id="Description" Type="Text" X="20" Y="55" Width="300" Height="75" Text="仅为当前账户安装，包含 Node.js 运行组件。安装后从开始菜单打开句读。&#13;&#10;&#13;&#10;升级前请退出已打开的句读。阅读记录单独保存在本机。"/>
+        <Control Id="Border" Type="Line" X="0" Y="137" Width="340" Height="1"/>
+        <Control Id="Install" Type="PushButton" X="184" Y="150" Width="64" Height="22" Default="yes" Text="安装">
+          <Publish Event="EndDialog" Value="Return">1</Publish>
+        </Control>
+        <Control Id="Quit" Type="PushButton" X="255" Y="150" Width="64" Height="22" Cancel="yes" Text="取消">
+          <Publish Event="EndDialog" Value="Exit">1</Publish>
+        </Control>
+      </Dialog>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999">1</Publish>
+      <InstallUISequence>
+        <Show Dialog="Welcome" Before="ProgressDlg">NOT Installed</Show>
+      </InstallUISequence>
+    </UI>
+    <UIRef Id="WixUI_Common"/>
+  </Product>
+</Wix>
