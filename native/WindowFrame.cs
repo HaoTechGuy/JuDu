@@ -19,16 +19,17 @@ namespace JuDu {
         static void Set(IntPtr handle,int attribute,int value){
             Marshal.ThrowExceptionForHR(DwmSetWindowAttribute(handle,attribute,ref value,sizeof(int)));
         }
-        public static void Apply(IntPtr handle){
+        public static void Apply(IntPtr handle,bool dark){
             var margins=new Margins{left=1,right=1,top=1,bottom=1};
             Marshal.ThrowExceptionForHR(DwmExtendFrameIntoClientArea(handle,ref margins));
             if(Rounded)Set(handle,CornerPreference,Round);
-            Tint(handle,false);
+            Tint(handle,false,dark);
         }
-        public static void Tint(IntPtr handle,bool active){
+        public static void Tint(IntPtr handle,bool active,bool dark){
             if(!Rounded)return;
             var edge=SystemInformation.HighContrast?SystemColors.WindowFrame:
-                (active?Color.FromArgb(171,194,185):Color.FromArgb(205,214,209));
+                dark?(active?Color.FromArgb(81,119,111):Color.FromArgb(58,72,76)):
+                    (active?Color.FromArgb(146,177,167):Color.FromArgb(199,209,206));
             Set(handle,FrameColor,ColorTranslator.ToWin32(edge));
         }
     }

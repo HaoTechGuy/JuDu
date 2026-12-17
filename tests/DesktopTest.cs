@@ -9,7 +9,7 @@ using Microsoft.Web.WebView2.Core;
 namespace JuDu {
     internal static partial class DesktopTest {
         static string root,dir;
-        static bool migration,badge,switching,drawer,review,offline,online,maximize,readingTools,lookup,sizing,interaction;
+        static bool migration,badge,switching,drawer,review,offline,online,maximize,readingTools,lookup,sizing,interaction,appearance;
         static int result=1;
         [STAThread]
         static int Main(string[] args){
@@ -28,7 +28,8 @@ namespace JuDu {
             lookup=args.Length==1&&args[0]=="--lookup";
             sizing=args.Length==1&&args[0]=="--sizing";
             interaction=args.Length==2&&args[0]=="--interaction";
-            if(interaction){
+            appearance=args.Length==2&&args[0]=="--appearance";
+            if(interaction||appearance){
                 var folder=Path.Combine(root,"data","v2");
                 Directory.CreateDirectory(folder);
                 File.Copy(args[1],Path.Combine(folder,"workspace.dat"));
@@ -77,6 +78,7 @@ namespace JuDu {
                 win.Shown+=async(s,e)=>{
                     try {
                         if(maximize)await CheckMaximized(win);
+                        else if(appearance)await CheckAppearance(win);
                         else if(sizing)await CheckSizing(win);
                         else if(interaction)await CheckInteraction(win);
                         else if(readingTools)await CheckReadingTools(win);

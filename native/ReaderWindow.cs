@@ -51,15 +51,15 @@ namespace JuDu {
         }
         protected override void OnHandleCreated(EventArgs e){
             base.OnHandleCreated(e);
-            WindowFrame.Apply(Handle);
+            WindowFrame.Apply(Handle,dark);
         }
         protected override void OnActivated(EventArgs e){
             base.OnActivated(e);
-            WindowFrame.Tint(Handle,true);
+            WindowFrame.Tint(Handle,true,dark);
         }
         protected override void OnDeactivate(EventArgs e){
             base.OnDeactivate(e);
-            if(IsHandleCreated)WindowFrame.Tint(Handle,false);
+            if(IsHandleCreated)WindowFrame.Tint(Handle,false,dark);
         }
         public bool PickupKey {get{return shortcuts!=null&&shortcuts.Pickup;}}
         public bool WindowKey {get{return shortcuts!=null&&shortcuts.Toggle;}}
@@ -71,12 +71,13 @@ namespace JuDu {
         int Px(int value){return (int)Math.Round(value*GetDpiForWindow(Handle)/96.0);}
         public ReaderWindow(string root,string dir,bool startAsBadge=false,bool startInTray=false,Options modelSettings=null) {
             launchMode=startInTray?ReaderMode.Tray:startAsBadge?ReaderMode.Badge:ReaderMode.Reading;
-            Environment.SetEnvironmentVariable("WEBVIEW2_DEFAULT_BACKGROUND_COLOR","FFFFFFFF",EnvironmentVariableTarget.Process);
             service=new Service(root,dir);
             if(modelSettings!=null)service.Config=modelSettings;
             service.Progress+=progress=>{if(!mini)Send(new {op="progress",progress});};
             var saved=service.Read("preferences");
             prefs=saved==null?new Preferences():Service.Json.Deserialize<Preferences>(saved);
+            ApplyPalette();
+            Environment.SetEnvironmentVariable("WEBVIEW2_DEFAULT_BACKGROUND_COLOR",BackColor.ToArgb().ToString("X8"),EnvironmentVariableTarget.Process);
             profile=Path.Combine(root,"profile");
             folder=Path.Combine(dir,"web");
             Text="句读";
@@ -84,13 +85,12 @@ namespace JuDu {
             FormBorderStyle=FormBorderStyle.None;
             StartPosition=FormStartPosition.Manual;
             TopMost=true;
-            BackColor=Color.White;
             AutoScaleMode=AutoScaleMode.None;
             var screen=Screen.FromPoint(prefs.located?new Point(prefs.right-1,prefs.top+1):Cursor.Position).WorkingArea;
             Bounds=new Rectangle(screen.Right-510,screen.Top+36,480,600);
             idle.Tick+=(s,e)=>ReleaseReader();
             guard.Tick+=(s,e)=>ShowError();
-            cover=new ReaderCover(dir,Retry,()=>Park(ReaderMode.Tray,false));
+            cover=new ReaderCover(dir,Retry,()=>Park(ReaderMode.Tray,false),BackColor,ForeColor);
             Controls.Add(cover);
             Badge=new FloatingBadge(dir,Reveal,()=>RequestPark(ReaderMode.Tray),Close,p=>{
                 anchor=ExpandAtBadge(p);
@@ -157,6 +157,7 @@ namespace JuDu {
             await StartReader();
         }
         void Cover(){
+            ApplyPalette();
             epoch++;
             painted=false;
             guard.Stop();
@@ -191,7 +192,7 @@ namespace JuDu {
         }
         async Task StartReader(){
             try {
-                var web=new WebView2{Dock=DockStyle.None,AllowExternalDrop=false,BackColor=Color.White,DefaultBackgroundColor=Color.White};
+                var web=new WebView2{Dock=DockStyle.None,AllowExternalDrop=false,BackColor=BackColor,DefaultBackgroundColor=BackColor};
                 Browser=web;
                 PlaceSurface();
                 Controls.Add(web);
@@ -201,6 +202,7 @@ namespace JuDu {
                 if(exiting||Browser!=web)return;
                 await web.EnsureCoreWebView2Async(env);
                 if(exiting||Browser!=web)return;
+                Core.Profile.PreferredColorScheme=ColorScheme(prefs.theme);
                 var settings=Core.Settings;
                 settings.AreDevToolsEnabled=false;
                 settings.AreBrowserAcceleratorKeysEnabled=false;
@@ -359,6 +361,15 @@ namespace JuDu {
                         service.Save("preferences",Service.Json.Serialize(prefs));
                         value=prefs;
                         break;
+                    case "theme":
+                        var scheme=ColorScheme(r.name);
+                        prefs.theme=r.name;
+                        service.Save("preferences",Service.Json.Serialize(prefs));
+                        ApplyPalette();
+                        Core.Profile.PreferredColorScheme=scheme;
+                        value=prefs.theme;
+                        break;
+                    case "appearance-changed":ApplyPalette();break;
                     case "settings":service.Configure(r.config);value=service.Config.View();break;
                     case "save-skills":
                         if(String.IsNullOrEmpty(r.text)||r.text.Length>256000)throw new ArgumentException("Skill 内容过长。");

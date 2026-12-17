@@ -1,0 +1,47 @@
+/* 主色用于操作与路径，暖色用于词义、引用和需要核对的内容。 */
+:root{
+  color-scheme:light;
+  --paper:#fcfbf8;--surface:#ffffff;--panel:#f3f5f4;--well:#e8eeec;
+  --ink:#182728;--body:#2e3b3e;--muted:#506061;--icon:#526664;
+  --line:#dce3e0;--border:#c4d1cd;--scroll:#788d89;--edge:#627570;
+  --green:#00614f;--pine:#064e43;--action:#086755;--action-hover:#065344;--on-action:#ffffff;
+  --wash:#e8f5ef;--chosen:#d1ece1;--active-line:#227562;--focus:#08705d;
+  --gold:#734308;--amber:#fff2dc;--mark:#ffe3aa;--bookmark:#a96d18;
+  --alert:#8c3327;--alert-bg:#fff0ec;--shade:#17252536;
+  --shadow:0 16px 42px -12px #1326243b,0 2px 8px #12232012;
+  --halo:0 0 0 3px #1782681a;--lift:0 2px 6px #21352f0a;
+  --toast:#183631;--toast-ink:#ffffff;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    color-scheme:dark;
+    --paper:#171e21;--surface:#212b2f;--panel:#1c2529;--well:#2c383d;
+    --ink:#f1f5f3;--body:#dbe3e4;--muted:#b0c0c2;--icon:#b8cbcb;
+    --line:#354246;--border:#506063;--scroll:#7b908f;--edge:#879996;
+    --green:#87e2c5;--pine:#acf1db;--action:#79daba;--action-hover:#98e9ce;--on-action:#092d25;
+    --wash:#1c3634;--chosen:#23483f;--active-line:#67c5a7;--focus:#83e3c5;
+    --gold:#ffda99;--amber:#382e20;--mark:#59411e;--bookmark:#e6b763;
+    --alert:#ffb9aa;--alert-bg:#422826;--shade:#060d116b;
+    --shadow:0 16px 42px -10px #0009,0 2px 8px #0003;
+    --halo:0 0 0 3px #80ddbe20;--lift:0 2px 7px #0002;
+    --toast:#d2efe4;--toast-ink:#0a322a;
+  }
+}
+:root{accent-color:var(--action);scrollbar-color:var(--scroll) transparent}
+::selection{background:var(--chosen);color:var(--ink)}
+::placeholder{color:var(--muted);opacity:1}
+textarea,input{caret-color:var(--green)}
+button:focus-visible,[tabindex]:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{
+  outline:2px solid var(--focus);outline-offset:2px
+}
+.appearance{display:flex;align-items:center;gap:10px;margin:14px 0;padding-bottom:14px;border-bottom:1px solid var(--line);font-size:13px}
+.appearance small{display:block}
+.appearance [role=group]{display:flex;flex:1;padding:3px;gap:3px;background:var(--well);border-radius:11px}
+.appearance button{flex:1;min-height:32px;white-space:nowrap;color:var(--muted);gap:5px}
+.appearance button:first-child{flex:1.4}
+.appearance button:hover{background:var(--panel);color:var(--ink)}
+.appearance button[aria-pressed=true]{background:var(--action);color:var(--on-action);font-weight:600}
+.appearance svg.lucide{width:15px;height:15px}
+@media(forced-colors:active){
+  button[aria-pressed=true],.word.marked,.modes .picked{outline:2px solid Highlight;outline-offset:-2px}
+}

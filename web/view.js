@@ -1,10 +1,10 @@
-import {createIcons,BookOpenText,Pin,Minus,Square,Settings2,History,X,ChevronDown,ChevronRight,ChevronLeft,
+import {createIcons,Sun,Moon,BookOpenText,Pin,Minus,Square,Settings2,History,X,ChevronDown,ChevronRight,ChevronLeft,
   Sparkles,Monitor,BrainCircuit,Landmark,Magnet,Boxes,FlaskConical,Sigma,PenLine,Calculator,ListChecks,GraduationCap,ChartNoAxesCombined,Puzzle,Library,ExternalLink,
   GripHorizontal,ArrowRight,ArrowLeft,ArrowUp,ArrowUpRight,ScanText,Link2,ClipboardPaste,TextQuote,
   Copy,Check,Plus,Route,CornerDownRight,GitFork,Search,Archive,Undo2,BookMarked,Lightbulb} from 'lucide'
 import {byId,captures,num,questions,sourceOf,isQuestion,related,align,clip,childrenOf} from './scene.js'
 export const $=s=>document.querySelector(s)
-export const icons=()=>createIcons({icons:{BookOpenText,Pin,Minus,Square,Settings2,History,X,ChevronDown,ChevronRight,ChevronLeft,
+export const icons=()=>createIcons({icons:{Sun,Moon,BookOpenText,Pin,Minus,Square,Settings2,History,X,ChevronDown,ChevronRight,ChevronLeft,
   Sparkles,Monitor,BrainCircuit,Landmark,Magnet,Boxes,FlaskConical,Sigma,PenLine,Calculator,ListChecks,GraduationCap,ChartNoAxesCombined,Puzzle,Library,ExternalLink,
   GripHorizontal,ArrowRight,ArrowLeft,ArrowUp,ArrowUpRight,ScanText,Link2,ClipboardPaste,TextQuote,
   Copy,Check,Plus,Route,CornerDownRight,GitFork,Search,Archive,Undo2,BookMarked,Lightbulb},attrs:{'aria-hidden':'true','stroke-width':1.8}})

@@ -10,17 +10,22 @@ namespace JuDu {
         readonly Font body;
         readonly Button reload,hide;
         bool error;
-        public ReaderCover(string dir,Action retry,Action tray){
+        public ReaderCover(string dir,Action retry,Action tray,Color paper,Color ink){
             Name="ReaderCover";
             AccessibleName="正在打开句读";
             Dock=DockStyle.Fill;
-            BackColor=Color.White;
+            BackColor=paper;
+            ForeColor=ink;
             DoubleBuffered=true;
             ResizeRedraw=true;
             logo=new Bitmap(Path.Combine(dir,"brand","judu.png"));
             body=new Font("Microsoft YaHei UI",10);
             reload=new Button{Text="重新加载",Visible=false,AutoSize=true,Font=body};
             hide=new Button{Text="隐藏到托盘",Visible=false,AutoSize=true,Font=body};
+            foreach(var button in new[]{reload,hide}){
+                button.FlatStyle=FlatStyle.Flat;
+                button.UseVisualStyleBackColor=false;
+            }
             reload.Click+=(s,e)=>retry();
             hide.Click+=(s,e)=>tray();
             Controls.AddRange(new Control[]{reload,hide});
@@ -52,7 +57,7 @@ namespace JuDu {
             e.Graphics.DrawImage(logo,(Width-edge)/2,bottom-edge,edge,edge);
             var text=error?"阅读界面未能加载":"正在恢复阅读…";
             TextRenderer.DrawText(e.Graphics,text,body,new Rectangle(0,bottom+9,Width,body.Height+6),
-                Color.FromArgb(54,92,79),TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine);
+                ForeColor,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine);
         }
         protected override void Dispose(bool disposing){
             if(disposing){logo.Dispose();body.Dispose();}

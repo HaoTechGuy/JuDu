@@ -5,6 +5,7 @@ namespace JuDu {
     internal sealed class Preferences {
         public string pickup {get;set;}
         public string toggle {get;set;}
+        public string theme {get;set;}
         public int right {get;set;}
         public int top {get;set;}
         public bool located {get;set;}
@@ -13,7 +14,7 @@ namespace JuDu {
         public int badgeRight {get;set;}
         public int badgeTop {get;set;}
         public bool badgePlaced {get;set;}
-        public Preferences(){pickup="J";toggle="K";}
+        public Preferences(){pickup="J";toggle="K";theme="system";}
 
         public static string Letter(string key){
             if(String.IsNullOrEmpty(key)||key.Length!=1||key[0]<'A'||key[0]>'Z')throw new ArgumentException("快捷键必须使用 A 至 Z 的字母。");

@@ -12,6 +12,7 @@ import lucideNotice from '../node_modules/lucide/LICENSE?raw'
 import mermaidNotice from '../node_modules/@mermaid-js/mermaid-base/LICENSE?raw'
 
 const host=window.chrome.webview
+const scheme=window.matchMedia('(prefers-color-scheme: dark)')
 const labBase='https://token.pjlab.org.cn/v1'
 const labModels=['deepseek-v4.1-flash','glm-5.3','glm-5.3-flash','qwen4-35b']
 const callbacks=new Map()
@@ -84,6 +85,10 @@ function warn(text) {
   bar.hidden=!text
 }
 function fail(err){warn(err.message||String(err))}
+scheme.addEventListener('change',()=>{
+  call('appearance-changed').catch(fail)
+  if(panel?.view==='tree')repaintSide().catch(fail)
+})
 function toast(text){
   clearTimeout(toastTimer)
   $('#status').textContent=text
@@ -432,7 +437,14 @@ function selectProvider(){
 }
 function settings(){
   call('compact',{flag:false}).catch(fail)
-  dialog('模型设置',`<small>Pi · OpenAI Chat Completions 兼容接口</small>
+  dialog('设置',`<div class="appearance">
+      <span>外观<small>自动保存</small></span>
+      <div role="group" aria-label="外观，选择后自动保存">
+        ${[['system','跟随系统','monitor'],['light','浅色','sun'],['dark','深色','moon']].map(([id,name,icon])=>
+          btn('theme',i(icon)+name,'',`data-mode="${id}" aria-pressed="${prefs.theme===id}"`)).join('')}
+      </div>
+    </div>
+    <small>Pi · OpenAI Chat Completions 兼容接口</small>
     <label for="provider">模型服务</label>
     <select id="provider"><option value="deepinfer">PJLab · DeepInfer 推理平台</option>
     <option value="deepseek">DeepSeek · 官方 API</option><option value="custom">其他兼容接口或本机模型</option></select>
@@ -448,8 +460,8 @@ function settings(){
     <select id="format"><option value="json">JSON 对象</option><option value="schema">JSON Schema（支持结构化输出的模型）</option><option value="text">依照提示词返回 JSON</option></select>
     <p>密钥与历史由当前 Windows 账户加密保存。测试连接只发送公开例句。</p>
     ${btn('test','测试连接','outline')}<span id="test-result"></span>
-    <details><summary>关于句读</summary><p>Windows 桌面阅读器 1.2.1 · Pi AI 1.10.0<br>本机资料目录 %LOCALAPPDATA%\\JuDuReader\\data</p>
-    <pre id="licenses"></pre></details>`,'保存设置',async()=>{
+    <details><summary>关于句读</summary><p>Windows 桌面阅读器 1.2.2 · Pi AI 1.10.0<br>本机资料目录 %LOCALAPPDATA%\\JuDuReader\\data</p>
+    <pre id="licenses"></pre></details>`,'保存模型设置',async()=>{
       config=await call('settings',{config:readSettings()})
       render()
       toast('模型设置已保存。')
@@ -519,6 +531,11 @@ async function action(d){
   warn('')
   if(d.preview)return openSide(d.preview==='root'?'path':'preview',d.preview,true)
   switch(act){
+    case 'theme':{
+      prefs.theme=await call('theme',{name:d.mode})
+      for(const item of $all('.appearance [data-mode]'))item.setAttribute('aria-pressed',String(item.dataset.mode===prefs.theme))
+      return
+    }
     case 'more':return more($('#more-menu').hidden)
     case 'size-default':return call('size-default')
     case 'read-original':return read(byId(t,d.id))
