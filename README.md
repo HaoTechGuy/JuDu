@@ -1,5 +1,13 @@
 # 句读 1.1.5
 
+[下载 Windows 安装包和便携版](https://github.com/HaoTechGuy/JuDu/releases/latest) · [版本说明](docs/版本说明.md) · [开发与发布](docs/开发与发布.md)
+
+句读是一款 Windows 悬浮阅读器。阅读论文、技术文档或网页时，选中文字，按 `Ctrl + Alt + J`，选择领域并点击「解读」。点击原文中带下划线的术语，就能查看它在这句话中的含义并继续追问。
+
+同一主题可以收集多段原文。综合答案会随追问更新，追问树保留每个问题的来由和引用关系。点击任意节点，可以重读当时的回答，也可以从那里继续提问。
+
+首次使用时，请在设置中配置模型服务和自己的 API Key。句读支持 PJLab DeepInfer、DeepSeek 和兼容 OpenAI Chat Completions 的服务。
+
 ## 安装与升级
 
 **安装版**　双击 `JuDu-1.1.5-x64.msi`，安装后从 Windows 开始菜单搜索「句读」。安装只针对当前账户，随附独立的 Node.js 运行组件。系统需有 Windows 10/11 x64、.NET Framework 4.8 和 Microsoft Edge WebView2。安装包未使用发行者证书签名，发布目录提供 SHA-256 校验值。
