@@ -9,7 +9,7 @@ using Microsoft.Web.WebView2.Core;
 namespace JuDu {
     internal static partial class DesktopTest {
         static string root,dir;
-        static bool migration,badge,switching,drawer,review,offline,online,maximize,readingTools,lookup,sizing,interaction,appearance;
+        static bool migration,badge,switching,drawer,review,offline,online,maximize,readingTools,lookup,sizing,interaction,appearance,profile;
         static int result=1;
         [STAThread]
         static int Main(string[] args){
@@ -29,7 +29,8 @@ namespace JuDu {
             sizing=args.Length==1&&args[0]=="--sizing";
             interaction=args.Length==2&&args[0]=="--interaction";
             appearance=args.Length==2&&args[0]=="--appearance";
-            if(interaction||appearance){
+            profile=args.Length==2&&args[0]=="--profile";
+            if(interaction||appearance||profile){
                 var folder=Path.Combine(root,"data","v2");
                 Directory.CreateDirectory(folder);
                 File.Copy(args[1],Path.Combine(folder,"workspace.dat"));
@@ -66,7 +67,7 @@ namespace JuDu {
             using(var settings=new Service(root,dir)){
                 settings.Save("preferences",Service.Json.Serialize(new Preferences{pickup="U",toggle="I"}));
                 if(offline)settings.Configure(new Options{provider="custom",url="http://127.0.0.1:0/v1",model="qwen-local",env=false});
-                if(readingTools||interaction)settings.Configure(new Options{provider="custom",url="http://127.0.0.1:18273/v1",model="qwen-local",env=false,schema=true});
+                if(readingTools||interaction||profile)settings.Configure(new Options{provider="custom",url="http://127.0.0.1:18273/v1",model="qwen-local",env=false,schema=true});
             }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
@@ -79,6 +80,7 @@ namespace JuDu {
                     try {
                         if(maximize)await CheckMaximized(win);
                         else if(appearance)await CheckAppearance(win);
+                        else if(profile)await CheckProfile(win);
                         else if(sizing)await CheckSizing(win);
                         else if(interaction)await CheckInteraction(win);
                         else if(readingTools)await CheckReadingTools(win);

@@ -70,7 +70,7 @@ export function prepare(t,kind,input,ref=null,custom=[]){
   const captured=kind==='ask'?sourceOf(t,parent):null
   const source=captured?captured.original:input
   const field=captured?captured.field:t.field
-  const describe=n=>n?{title:n.title,text:n.text,formula:n.formula,key:n.key}:undefined
+  const describe=n=>n?{title:n.title,text:n.text,example:n.example,formula:n.formula,key:n.key}:undefined
   const citation=byId(t,ref)
   const memory=questions(t).slice(-90).map(n=>({no:num(t,n),q:clip(n.title,120),answer:clip(n.key,160)}))
   const selected=[]
@@ -89,6 +89,9 @@ export function commit(t,job,result,ref){
   const id='n'+t.nodes.length
   const n={...result,id,time:Date.now(),label:clip(result.label,15),skill:job.skill.name,
     materials:job.materials,attachments:job.attachments}
+  if(job.reader)n.personalized=true
+  if(job.reader?.style==='核对证据')n.openEvidence=true
+  if(job.reader?.style==='简明回答')n.compactNotes=true
   if(job.kind==='capture'){
     if(!t.name){
       t.name=n.label

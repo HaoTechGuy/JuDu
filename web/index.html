@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="./workspace.css">
 <link rel="stylesheet" href="./tools.css">
 <link rel="stylesheet" href="./reader.css">
+<link rel="stylesheet" href="./profile.css">
 </head>
 <body>
 <main id="layout" data-state="shut">
@@ -18,7 +19,7 @@
   <aside id="lens" hidden aria-label="阅读记录"></aside>
   <section id="reader">
     <header id="bar">
-      <img class="mark" src="./judu.svg" alt="句读" width="30" height="30" draggable="false">
+      <button type="button" id="profile-open" data-act="profile" aria-label="我的阅读画像" title="我的阅读画像"><img class="mark" src="./judu.svg" alt="句读" width="30" height="30" draggable="false"></button>
       <button id="subject" data-act="topics" title="切换或结束主题"><span>句读</span><i data-lucide="chevron-down"></i></button>
       <span class="spacer handle" title="拖动窗口"><i data-lucide="grip-horizontal"></i></span>
       <button class="sub" data-act="history" aria-label="回顾"><i data-lucide="history"></i>回顾</button>
@@ -31,7 +32,7 @@
     </header>
     <div id="notice" role="alert" hidden></div>
     <section id="capture" hidden>
-      <div class="line"><b id="pick-label"></b><span class="spacer"></span><button class="plain" data-act="cancel-pick">返回阅读</button></div>
+      <div class="line"><b id="pick-label"></b><span class="spacer"></span><button class="simple" id="capture-profile" data-act="profile">阅读画像</button><button class="plain" data-act="cancel-pick">返回阅读</button></div>
       <div class="fieldline">
         <div><label for="field">阅读领域</label><button id="field" data-act="field-menu" class="picker" aria-haspopup="dialog" aria-expanded="false" aria-controls="chooser"></button></div>
         <div><label for="skill">阅读 Skill</label><button id="skill" data-act="skill-menu" class="picker" aria-haspopup="dialog" aria-expanded="false" aria-controls="chooser"></button></div>

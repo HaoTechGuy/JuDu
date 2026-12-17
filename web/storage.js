@@ -118,6 +118,7 @@ export function exportMarkdown(t){
     }
     if(item.skill)out.push(literal('Skill · '+item.skill))
     out.push(literal(item.text))
+    if(item.example)out.push('### 举个例子',literal(item.example))
     if(item.formula)out.push(literal(item.formula))
     if(item.key!==item.text)out.push(literal(item.key))
     if(item.terms?.length)out.push('### 术语解释',...item.terms.map(v=>literal(v.word+'　'+v.definition+' '+v.role)))

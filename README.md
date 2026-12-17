@@ -15,8 +15,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/HaoTechGuy/JuDu/releases/download/v1.2.2/JuDu-1.2.2-x64.msi"><img src="docs/assets/installer.svg" width="184" height="54" alt="下载安装版 · MSI · 27.8 MiB"></a>
-  <a href="https://github.com/HaoTechGuy/JuDu/releases/download/v1.2.2/JuDu-1.2.2-portable.zip"><img src="docs/assets/portable.svg" width="184" height="54" alt="下载便携版 · ZIP · 1.93 MiB"></a>
+  <a href="https://github.com/HaoTechGuy/JuDu/releases/download/v1.3.0/JuDu-1.3.0-x64.msi"><img src="docs/assets/installer.svg" width="184" height="54" alt="下载安装版 · MSI · 27.8 MiB"></a>
+  <a href="https://github.com/HaoTechGuy/JuDu/releases/download/v1.3.0/JuDu-1.3.0-portable.zip"><img src="docs/assets/portable.svg" width="184" height="54" alt="下载便携版 · ZIP · 1.94 MiB"></a>
 </p>
 
 <p align="center">
@@ -98,13 +98,21 @@
 
 ## 开始阅读
 
-1. **安装句读**　Windows 10 / 11 x64 需要 .NET Framework 4.8 和 Microsoft Edge WebView2。[安装版](https://github.com/HaoTechGuy/JuDu/releases/download/v1.2.2/JuDu-1.2.2-x64.msi)随附 Node.js。[便携版](https://github.com/HaoTechGuy/JuDu/releases/download/v1.2.2/JuDu-1.2.2-portable.zip)需要在默认路径安装 Node.js 24.5 或更高版本。安装包尚未签名，可核对 [SHA-256 校验值](https://github.com/HaoTechGuy/JuDu/releases/download/v1.2.2/SHA256SUMS.txt)。
+1. **安装句读**　Windows 10 / 11 x64 需要 .NET Framework 4.8 和 Microsoft Edge WebView2。[安装版](https://github.com/HaoTechGuy/JuDu/releases/download/v1.3.0/JuDu-1.3.0-x64.msi)随附 Node.js。[便携版](https://github.com/HaoTechGuy/JuDu/releases/download/v1.3.0/JuDu-1.3.0-portable.zip)需要在默认路径安装 Node.js 24.5 或更高版本。安装包尚未签名，可核对 [SHA-256 校验值](https://github.com/HaoTechGuy/JuDu/releases/download/v1.3.0/SHA256SUMS.txt)。
 2. **连接模型**　点击右上角的齿轮，选择 PJLab DeepInfer、DeepSeek 或其他兼容 OpenAI Chat Completions 的服务。填写自己的 API Key 和模型 ID，测试连接后保存。也可以[连接本机模型](docs/使用说明.md#其他兼容接口或本机模型)。
 3. **选择领域**　支持自动识别、计算机、人工智能、金融、电磁学、工业软件、科学、PDE 和自定义领域。拾取文字后可核对原文，按 <kbd>Ctrl</kbd> + <kbd>Enter</kbd> 发送解读。遇到无法取词的 PDF，可以直接粘贴。
 
 点击带下划线的词，释义会在正文上方展开。再次点击这个词或按 <kbd>Esc</kbd> 就能收起。发送追问后，问题会移到回答上方，停止时自动恢复草稿。拖动窗口边缘或四角即可调整大小，句读会记住你的选择。
 
 句读默认跟随 Windows 的应用外观。打开右上角的「设置」，可以单独选择浅色或深色，切换后自动保存。
+
+## 换了主题，还能记住我学到了哪里吗？
+
+上周读优化器时，你已经弄懂了“梯度”。这周打开一篇新论文，你想知道梯度在新方法里起什么作用。点击词义卡上的「我懂了」，句读就会在同一领域再次遇到这个词时，提示模型少讲定义，多讲当前用法。
+
+点击左上角的书本图标打开**阅读画像**。句读会按领域积累讲解习惯。例如，人工智能常问算例，金融常查证据，两种需求可以分别保留。你也能手动填写基础和目标，或者忘记某个词。
+
+画像默认从新阅读开始积累，在本机加密保存。旧主题由你主动选择纳入。支持「仅统计」「暂停」和清空画像。[查看使用方式和数据范围](docs/使用说明.md#我的阅读画像)
 
 ## 阅读 Skill 与事实来源
 
@@ -135,6 +143,7 @@
 - **解读和追问**　包含主题名称、阅读领域、当前原文、综合答案、最近 12 次拾取的要点，以及当前路径中最多 5 个相关节点。
 - **追问时额外包含**　本次问题、接着提问的那条回答、最近 90 次追问的简短记录，以及手动引用的回答。详见[上下文选择](web/scene.js)和[发送给模型的内容](core/model.mjs)。
 - **Skill 和资料**　所选阅读要求、附加资料和相关内置摘要会随请求发送给模型。主动搜索时，仅向选中的检索服务提交搜索关键词。
+- **阅读画像**　个性化开启时，只附加本领域适用的讲解要求、主动填写的背景和目标，以及当前文字中匹配的最多 6 个术语。跨主题学习不发送其他主题的原文、问答或完整统计，也不会单独请求模型。
 - **保存在本机**　阅读记录、草稿和模型设置通过 Windows DPAPI 按当前账户加密，保存在 `%LOCALAPPDATA%\JuDuReader\data`。导出的 Markdown 是明文文件。
 - **测试连接**　会向所选服务发送公开例句，可能产生调用费用。
 
@@ -151,6 +160,6 @@ npm test
 npm run build
 ```
 
-运行 `bin\句读.exe` 启动便携版。使用 `npm run release` 生成 MSI、便携程序、使用说明和校验清单。Windows 自动构建会运行 [23 项离线测试](tests/unit) 并核对安装包内容，无需配置模型密钥。
+运行 `bin\句读.exe` 启动便携版。使用 `npm run release` 生成 MSI、便携程序、使用说明和校验清单。Windows 自动构建会运行 [30 项离线测试](tests/unit) 并核对安装包内容，无需配置模型密钥。
 
 [Windows 窗口与取词](native) · [阅读界面与追问树](web) · [Pi 模型调用](core) · [构建与集成测试](docs/开发与发布.md) · [验证记录](docs/验证记录.md)

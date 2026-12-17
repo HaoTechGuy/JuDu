@@ -7,6 +7,8 @@ import {choose,editSkill,setPickers} from './chooser'
 import {showCount,attachDialog} from './materials'
 import {customSkill} from '../core/skills.mjs'
 import {allowedURL} from '../core/sources.mjs'
+import {readProfile,record,personalHints,termEntry,markTerm,usableWord,trimProfile} from './profile'
+import {profileDialog} from './profile-view'
 import {$,esc,i,icons,btn,summary,answer,meaning,dock,lens,merged,records,quote,nameOf} from './view'
 import lucideNotice from '../node_modules/lucide/LICENSE?raw'
 import mermaidNotice from '../node_modules/@mermaid-js/mermaid-base/LICENSE?raw'
@@ -20,6 +22,7 @@ let serial=0,t,library,config,mode,panel,busy,saveTimer,toastTimer,folded=false,
 let panelStack=[],selection='',returnAction,customField=''
 let prefs,started=false,changing=false,settingsRevision=0
 let customSkills=[]
+let profile
 const storage=new Library(call,()=>({t,library,labels,pin,customField}))
 const drawer=createDrawer(host,$('#layout'),$('#lens'),$('#reader'))
 bindWindow(host,$('#bar'))
@@ -94,6 +97,35 @@ function toast(text){
   $('#status').textContent=text
   $('#status').hidden=false
   toastTimer=setTimeout(()=>$('#status').hidden=true,2300)
+}
+function displayProfile(){
+  const badge=$('#profile-open')
+  badge.title='我的阅读画像 · '+({personal:'个性化已开启',local:'仅统计',off:'已暂停'})[profile.mode]
+  const button=$('#mark-term'),n=active()
+  if(!button||n?.type!=='term')return
+  button.hidden=profile.mode==='off'||!usableWord(n.word)
+  const known=!!termEntry(profile,sourceOf(t,n).field,n.word)?.known
+  button.textContent=known?'已掌握':'我懂了'
+  button.title=known?'取消掌握标记':'下次遇到时减少基础解释'
+  button.setAttribute('aria-pressed',String(known))
+}
+async function persistProfile(next){
+  trimProfile(next)
+  await call('save-profile',{text:JSON.stringify(next)})
+  profile=next
+  displayProfile()
+}
+function learn(field,n){
+  if(!record(profile,field,n))return
+  return persistProfile(profile)
+}
+function showProfile(){
+  const field=mode==='read'&&active()?sourceOf(t,active()).field:t.field
+  profileDialog({profile,field:field==='自定义'?'自动识别':field,active:t,library,
+    open:row=>storage.open(row),dialog,fail,save:async next=>{
+      await persistProfile(next)
+      toast(next.mode==='off'?'画像已暂停':'阅读画像已保存')
+    }})
 }
 function store(force=false){
   clearTimeout(saveTimer)
@@ -240,6 +272,7 @@ function render(){
   $('#reading-page').hidden=$('#answer').hidden=$('#dock').hidden=capture
   $('#meaning').hidden=!showTerm
   $('#meaning').innerHTML=showTerm?meaning(n,article):''
+  displayProfile()
   $('#synthesis').hidden=capture||!t.summary.length
   $('#model-label').innerHTML=i('settings-2')+esc(modelName())+i('chevron-right')
   setField()
@@ -247,6 +280,7 @@ function render(){
   if(capture){
     $('#pick-label').textContent=captures(t).length?'第 '+(captures(t).length+1)+' 次拾取':'读懂一段话'
     $('[data-act="cancel-pick"]').hidden=!n
+    $('#capture-profile').hidden=!!n
     source.value=t.input
     inputChanged()
   }else{
@@ -335,6 +369,7 @@ async function request(kind,value){
   warn('')
   const ref=kind==='ask'?draft(t).ref:null
   const job=prepare(t,kind,value.trim(),ref,customSkills)
+  job.reader=personalHints(profile,job)
   position.remember()
   position.page=null
   let answered=false
@@ -346,8 +381,9 @@ async function request(kind,value){
     if(stopRequested)return
     const n=commit(t,job,result,ref)
     answered=true
-    $('#reader').classList.remove('generating')
-    $('#activity').hidden=true
+    $('#progress').textContent='正在保存回答'
+    clearInterval(elapsedTimer)
+    $('[data-act=stop]').disabled=true
     folded=false
     if(t.view)t.view.summaryTop=0
     if(panel){
@@ -357,11 +393,13 @@ async function request(kind,value){
       repaintSide().catch(fail)
     }else read(n,{push:false})
     await store()
+    await learn(job.field,n)
     if(kind==='ask'){
       const excerpt=$('.fresh')
       if(excerpt)excerpt.scrollIntoView({block:'nearest'})
     }
   }finally{
+    $('[data-act=stop]').disabled=false
     working(false)
     if(!answered){
       render()
@@ -460,7 +498,7 @@ function settings(){
     <select id="format"><option value="json">JSON 对象</option><option value="schema">JSON Schema（支持结构化输出的模型）</option><option value="text">依照提示词返回 JSON</option></select>
     <p>密钥与历史由当前 Windows 账户加密保存。测试连接只发送公开例句。</p>
     ${btn('test','测试连接','outline')}<span id="test-result"></span>
-    <details><summary>关于句读</summary><p>Windows 桌面阅读器 1.2.2 · Pi AI 1.10.0<br>本机资料目录 %LOCALAPPDATA%\\JuDuReader\\data</p>
+    <details><summary>关于句读</summary><p>Windows 桌面阅读器 1.3.0 · Pi AI 1.10.0<br>本机资料目录 %LOCALAPPDATA%\\JuDuReader\\data</p>
     <pre id="licenses"></pre></details>`,'保存模型设置',async()=>{
       config=await call('settings',{config:readSettings()})
       render()
@@ -531,6 +569,16 @@ async function action(d){
   warn('')
   if(d.preview)return openSide(d.preview==='root'?'path':'preview',d.preview,true)
   switch(act){
+    case 'profile':return showProfile()
+    case 'mark-term':{
+      const n=active()
+      if(n?.type!=='term'||profile.mode==='off')return
+      const field=sourceOf(t,n).field
+      const known=!!termEntry(profile,field,n.word)?.known
+      markTerm(profile,field,n.word,!known)
+      await persistProfile(profile)
+      return
+    }
     case 'theme':{
       prefs.theme=await call('theme',{name:d.mode})
       for(const item of $all('.appearance [data-mode]'))item.setAttribute('aria-pressed',String(item.dataset.mode===prefs.theme))
@@ -609,8 +657,11 @@ async function action(d){
       const src=byId(t,d.source)
       const n=src.terms[Number(d.index)]
       if(active()?.type==='term'&&active().sourceId===src.id&&active().word===n.word)return action({act:'dismiss-term'})
+      const count=t.nodes.length
       openTerm(t,src,n)
-      return read(active(),{push:false})
+      read(active(),{push:false})
+      if(t.nodes.length!==count)await learn(src.field,active())
+      return
     }
     case 'selection':{
       draft(t).text=appendDefinition(draft(t).text,selection,textInput.maxLength)
@@ -630,7 +681,7 @@ async function action(d){
     case 'copy-all':await call('copy',{text:merged(t.summary)});return toast('已复制综合答案。')
     case 'copy':{
       const n=byId(t,d.id)
-      await call('copy',{text:[n.title,n.text,n.formula,n.key,...(n.background||[]).map(b=>b.title+'\n'+b.text)].filter(Boolean).join('\n\n')})
+      await call('copy',{text:[n.title,n.text,n.example?'举个例子\n'+n.example:'',n.formula,n.key,...(n.background||[]).map(b=>b.title+'\n'+b.text)].filter(Boolean).join('\n\n')})
       return toast('已复制回答。')
     }
     case 'topics':case 'history':case 'path':case 'tree':case 'refs':case 'compare':
@@ -796,6 +847,7 @@ async function start(){
   placeWindow(initial.plan)
   config=initial.config
   prefs=initial.prefs
+  profile=readProfile(initial.readerProfile)
   const state=await storage.load(initial)
   ;({t,library,labels,pin,customField}=state)
   mode=openMode(t)

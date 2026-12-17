@@ -64,7 +64,7 @@ function sources(t,n) {
   const matched=n.evidence||[]
   const hint=matched.length?matched.length+' 条摘录匹配':'结论待核实'
   const finance=src.field==='金融'
-  return `<details class="evidence" ${finance?'open':''}><summary>${i('library')}事实来源 <small>${hint}</small>${i('chevron-down')}</summary>
+  return `<details class="evidence" ${finance||saved.openEvidence?'open':''}><summary>${i('library')}事实来源 <small>${hint}</small>${i('chevron-down')}</summary>
     ${finance?'<div class="finance-note">金融数据和推断需查原始披露。概念摘要无法证明公司业绩或未来收益。</div>':''}
     <p>${matched.length?'仅核对了摘录文字，请结合上下文判断结论。':'以下是阅读材料，模型解释和推算需要另行核实。'}${n.rejected?' 已排除 '+n.rejected+' 条无法匹配的引用。':''}</p>
     ${rows.map((r,j)=>{
@@ -79,15 +79,16 @@ function sources(t,n) {
 function response(t,n,marked) {
   const src=sourceOf(t,n)
   const extra=n.background?.length?`<section class="background"><strong>${i('lightbulb')}补充知识</strong>
-    ${n.background.map((a,j)=>`<details ${j===0&&n.type==='source'?'open':''}><summary>${esc(a.title)}</summary><p>${terms(a.text,src,marked)}</p></details>`).join('')}</section>`:''
+    ${n.background.map((a,j)=>`<details ${j===0&&n.type==='source'&&!n.compactNotes&&!n.openEvidence?'open':''}><summary>${esc(a.title)}</summary><p>${terms(a.text,src,marked)}</p></details>`).join('')}</section>`:''
   return `<p class="prose">${terms(n.text,src,marked)}</p>
+    ${n.example?'<div class="reader-example"><strong>举个例子</strong><p>'+terms(n.example,src,marked)+'</p></div>':''}
     ${n.formula?`<div class="math" data-formula>${esc(n.formula)}</div>`:''}
-    ${n.key!==n.text?`<p class="conclusion">${n.type==='term'?'<b>在这句话里</b> ':''}${terms(n.key,src,marked)}</p>`:''}${src.field==='金融'?sources(t,n)+extra:extra+sources(t,n)}`
+    ${n.key!==n.text?`<p class="conclusion">${n.type==='term'?'<b>在这句话里</b> ':''}${terms(n.key,src,marked)}</p>`:''}${src.field==='金融'||n.openEvidence?sources(t,n)+extra:extra+sources(t,n)}`
 }
 export function meaning(n,article){
   const title=article.type==='source'?'返回原文':'返回回答'
   return `<div class="meaning-head"><h2>${esc(n.word)}</h2>${n.english&&n.english!==n.word?'<small>'+esc(n.english)+'</small>':''}
-    <span class="spacer"></span>${btn('dismiss-term',i('arrow-left')+title,'simple','title="返回阅读（Esc）"')}</div>
+    <span class="spacer"></span><button type="button" class="simple" id="mark-term" data-act="mark-term" hidden></button>${btn('dismiss-term',i('arrow-left')+title,'simple','title="返回阅读（Esc）"')}</div>
     <div class="meaning-text"><p>${esc(n.text)}</p>${n.key!==n.text?'<p><b>在这句话里</b> '+esc(n.key)+'</p>':''}</div>`
 }
 export function answer(t,n,labels,marked=''){
@@ -101,7 +102,7 @@ export function answer(t,n,labels,marked=''){
     ${n.type!=='source'?btn('read-original',i('text-quote')+'返回原文','origin-btn',`data-id="${esc(src.id)}"`):''}
     ${btn('copy',i('copy'),'square',`data-id="${n.id}" aria-label="复制回答" title="复制回答"`)}</div>
     ${n.type==='source'?quote(n,labels,marked):''}
-    ${n.skill?'<div class="used-skill">'+i('sparkles')+esc(n.skill)+' · '+esc(src.field)+'</div>':''}
+    ${n.skill?'<div class="used-skill">'+i('sparkles')+esc(n.skill)+' · '+esc(src.field)+(n.personalized?btn('profile','已参考画像','profile-link','title="查看阅读画像"'):'')+'</div>':''}
     <h2>${head}${n.english&&n.english!==n.word?`<span class="en">${esc(n.english)}</span>`:''}</h2>
     ${response(t,n,marked)}`
 }
@@ -115,7 +116,7 @@ export function dock(t,d){
 const searchCache=new WeakMap()
 function match(n,query){
   if(!query)return true
-  if(!searchCache.has(n))searchCache.set(n,[n.original,n.title,n.text,n.key,n.formula].join(' ').toLocaleLowerCase())
+  if(!searchCache.has(n))searchCache.set(n,[n.original,n.title,n.text,n.key,n.formula,n.example].join(' ').toLocaleLowerCase())
   return searchCache.get(n).includes(query)
 }
 export function records(t,page){
@@ -174,7 +175,7 @@ function archive(t,library) {
     <div class="line"><h2>${esc(t.name||'新主题')}</h2>${btn('rename','重命名','simple')}</div>
     <p>${esc(t.field)} · ${captures(t).length} 次拾取 · ${questions(t).length} 次追问</p>
     <div class="actions">${btn('new',i('plus')+'新建主题','solid')}${t.active?btn('archive',i('archive')+'结束主题','outline'):''}</div>
-    <div class="actions">${btn('shortcuts','快捷键设置','simple')}${t.active?btn('export','导出 Markdown','simple'):''}</div>
+    <div class="actions">${btn('profile','阅读画像','simple')}${btn('shortcuts','快捷键设置','simple')}${t.active?btn('export','导出 Markdown','simple'):''}</div>
     ${library.length?'<div class="divider"></div><small>本机历史</small><div class="search">'+i('search')+'<input id="topic-search" type="search" placeholder="搜索主题名或领域"></div>':''}
     ${entries.filter(v=>!v.a.removed).map(row).join('')}
     <p id="no-topics" hidden>没有匹配的主题</p>
