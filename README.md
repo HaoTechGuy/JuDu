@@ -1,71 +1,102 @@
-# 句读 1.1.5
+<h1 align="center">
+  <img src="web/judu.svg" width="80" height="80" alt=""><br>
+  句读 · JuDu
+</h1>
 
-[下载 Windows 安装包和便携版](https://github.com/HaoTechGuy/JuDu/releases/latest) · [版本说明](docs/版本说明.md) · [开发与发布](docs/开发与发布.md)
+<p align="center"><strong>Windows 悬浮阅读器</strong>　·　在原句里查术语，在追问树里找回思路。</p>
 
-句读是一款 Windows 悬浮阅读器。阅读论文、技术文档或网页时，选中文字，按 `Ctrl + Alt + J`，选择领域并点击「解读」。点击原文中带下划线的术语，就能查看它在这句话中的含义并继续追问。
+<p align="center">
+  <a href="https://github.com/HaoTechGuy/JuDu/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/HaoTechGuy/JuDu?style=flat&amp;logo=github&amp;color=087F68&amp;labelColor=213E3A&amp;label=Release"></a>
+  <a href="https://github.com/HaoTechGuy/JuDu/actions/workflows/windows.yml"><img alt="Windows 构建状态" src="https://img.shields.io/github/actions/workflow/status/HaoTechGuy/JuDu/windows.yml?branch=main&amp;style=flat&amp;logo=githubactions&amp;logoColor=white&amp;label=Build&amp;labelColor=213E3A"></a>
+  <a href="#开始阅读"><img alt="Windows 10 和 11 x64" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-28678A?style=flat&amp;labelColor=213E3A"></a>
+  <a href="https://github.com/HaoTechGuy/JuDu/releases"><img alt="GitHub Releases 文件累计下载次数" src="https://img.shields.io/github/downloads/HaoTechGuy/JuDu/total?style=flat&amp;label=Downloads&amp;color=28678A&amp;labelColor=213E3A"></a>
+</p>
 
-同一主题可以收集多段原文。综合答案会随追问更新，追问树保留每个问题的来由和引用关系。点击任意节点，可以重读当时的回答，也可以从那里继续提问。
+<p align="center">
+  <a href="https://github.com/HaoTechGuy/JuDu/releases/download/v1.1.5/JuDu-1.1.5-x64.msi"><img src="docs/assets/installer.svg" width="184" height="54" alt="下载安装版 · MSI · 27.79 MiB"></a>
+  <a href="https://github.com/HaoTechGuy/JuDu/releases/download/v1.1.5/JuDu-1.1.5-portable.zip"><img src="docs/assets/portable.svg" width="184" height="54" alt="下载便携版 · ZIP · 1.91 MiB"></a>
+</p>
 
-首次使用时，请在设置中配置模型服务和自己的 API Key。句读支持 PJLab DeepInfer、DeepSeek 和兼容 OpenAI Chat Completions 的服务。
+<p align="center">
+  <a href="#开始阅读">快速开始</a>　·　<a href="docs/使用说明.md">使用指南</a>　·　<a href="docs/版本说明.md">更新记录</a>　·　<a href="docs/开发与发布.md">本地构建</a>　·　<a href="https://github.com/HaoTechGuy/JuDu/issues">反馈问题</a>
+</p>
 
-## 安装与升级
+![同一个主题中的两次拾取与两次追问。左侧标出原文中“梯度”的含义，右侧的追问树用金色连线表示第 2 问引用了第 1 问。](docs/assets/reading.png)
 
-**安装版**　双击 `JuDu-1.1.5-x64.msi`，安装后从 Windows 开始菜单搜索「句读」。安装只针对当前账户，随附独立的 Node.js 运行组件。系统需有 Windows 10/11 x64、.NET Framework 4.8 和 Microsoft Edge WebView2。安装包未使用发行者证书签名，发布目录提供 SHA-256 校验值。
+## 从一个术语到两次追问
 
-**从 1.1 系列升级**　退出当前程序，运行新版 MSI 即可保留原有模型设置和阅读记录。悬浮按钮使用带有句号和逗号的书页图标，单击可展开，按住可拖动，右键可打开菜单。
+> 训练时，**优化器**根据**梯度**调整**模型参数**。
 
-**便携版**　双击 `句读.exe`。此版本使用 `C:\Program Files\nodejs\node.exe`，需要本机已安装 Node.js 24.5 以上版本。安装版和便携版共用当前账户的句读资料。
+在网页或论文中选中这句话，按 <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>J</kbd> 唤出句读。选择「人工智能」并点击「解读」，就能看到谁在调整、根据什么调整、调整了什么。点击带下划线的「梯度」，可以直接从这个词开始提问。
 
-**从 1.0 升级**　在旧版窗口右上角点击关闭，打开 1.1。第一次启动会迁移原有主题、追问、草稿和模型设置。新版资料独立保存，旧版文件保留。两个版本不会同步后续修改。卸载时，在 Windows「设置」的已安装应用中选择句读，阅读资料仍保留在本机。
+<details>
+<summary><strong>第 1 问　梯度和预测误差有什么区别？</strong></summary>
 
-## 连接 PJLab DeepInfer
+预测误差描述预测值与真实值相差多少。梯度描述每个参数发生微小变化时，损失会怎样变化。优化器据此决定参数的更新方向。
 
-1. 点击右上角的齿轮。默认服务是「PJLab · DeepInfer 推理平台」，已填入 `https://token.pjlab.org.cn/v1` 和 `deepseek-v4.1-flash`。
-2. 点击「打开密钥管理」，在浏览器中登录平台，复制你要使用的 API Key，在句读中粘贴。也可以在启动程序前设置本机环境变量 `DEEPINFER_API_KEY`。程序不会自动读取网页登录信息。
-3. 模型菜单还提供 `glm-5.3`、`glm-5.3-flash` 和 `qwen4-35b`。可以根据项目权限选择，也可手动填写模型 ID。
-4. 点击「测试连接」。出现「已连接」后点击「保存设置」。测试连接会用公开例句调用一次所选模型，可能计入平台用量。
+点击「继续拾取」，在同一主题里解读下一句“学习率过大时，参数可能越过损失函数的最低点”。点击「引用」选中第 1 问，接下来就可以沿用刚才对梯度的解释。
 
-程序通过 Pi 的 OpenAI Chat Completions 接口请求模型，需要服务支持流式响应。默认请求 JSON 对象。支持结构化输出的服务可以选择 JSON Schema。其他兼容服务可选择「依照提示词返回 JSON」。远程接口使用 HTTPS，本机接口可以使用 HTTP。
+</details>
 
-## 阅读与提问
+<details open>
+<summary><strong>第 2 问　学习率取 0.8，一步会走到哪里？</strong>　<sub>引用第 1 问</sub></summary>
 
-点击标题栏的方框按钮或双击标题栏空白处，可以最大化或还原。宽屏阅读时左侧显示可点选的原文，右侧显示解读和追问。侧栏在窗口里展开，收起后阅读区重新占用全部可用宽度。拖动普通悬浮窗或桌面按钮至屏幕边缘，松手后会保持停放的高度。
+设损失函数为 $L(x)=(x-2)^2$。从 $x=3$ 出发，梯度为 $L'(3)=2$。把梯度和学习率代入更新公式。
 
-按 `Ctrl + F` 搜索当前主题的原文、问题或回答。没有活动记录时，这个快捷键打开主题列表。生成回答期间也可以查看之前的内容。
+```math
+x_1 = 3 - 0.8 \times 2 = 1.4
+```
 
-已有草稿时，选中文字后点击「追加到草稿」，释义问题会另起一行。继续拾取的原文可暂时保留，点击「返回阅读」后，下次唤出窗口仍在阅读页。阅读位置、综合答案的收起状态和最近查看的补充知识随主题保存。
+这一步从 3 走到 **1.4**，越过了最低点 2。打开「追问树」，绿色连线标出当前分支。沿着金色连线可以找到引用的第 1 问，重读当时的回答，或者从那里换个角度继续提问。
 
-点击主题名称、「回顾」或追问树图标，侧栏会从有空间的一侧滑出。阅读区的位置和宽度会保持不变。桌面两侧的空间都不足时，侧栏会在窗口内展开。按 Esc 收起侧栏。打开了 Windows 的减少动画设置时，侧栏会立即切换。
+</details>
 
-- **取词**　在其他应用里选中一段文字，按 `Ctrl + Alt + J`。程序通过 Windows UI Automation 读取选区。部分 PDF、浏览器和编辑器不提供选区，此时复制后点击「粘贴」。也可以直接在窗口里输入。
-- **解读**　选择学科或填写自定义领域，核对文字后点击「解读」或按 `Ctrl + Enter`。每次最多 6000 个 UTF-16 代码单元。原文长时可以分几次拾取。
-- **名词**　点击原文中带下划线的术语，查看定义和它在句中的作用。也可以在阅读区选中一小段文字，点击「解释选中文字」，编辑问题后发送。
-- **追问**　按 `Enter` 发送，`Shift + Enter` 换行。点击推荐问题也会调用模型。新回答保留在下方，上方显示综合答案，可以查看变化和相关原回答。专业结论与数字请结合原始资料核查。
-- **回顾**　「历史」可搜索和打开单次问答。「思路」列出当前问题涉及的内容。「追问树」可点击节点，查看先后关系和跨分支引用。
-- **继续阅读**　点击「继续拾取」把下一段放入当前主题。打开旧回答可选择「引用这条回答」或「从这里追问」。每个提问位置单独保存草稿。
-- **恢复进度**　从「回顾」里打开一条较早的问答，点击「回到第几问时的进度」。程序保留原主题，再建立截至所选问题的独立副本。
-- **切换主题**　点击上方主题名称，可重命名、新建或结束主题。按名称和领域查找已保存的主题。点击书签图标收藏，收藏的主题排在前面。删除后进入回收站，可恢复或永久删除。
-- **导出**　点击阅读区下方「导出」，把当前主题的原文、术语、问答、引用关系和综合答案保存成 Markdown。导出文件为明文，不含密钥和未发送的草稿。请妥善存放。
-- **查看关系**　点击标题栏的分支图标，或在「回顾」内打开「追问树」。点击「只看相关问题」可暂时隐藏其他分支。
-- **自定义快捷键**　在原文输入页或主题菜单中选择「快捷键设置」。若系统提示冲突，改用另一个字母即可。
-- **等待与取消**　窗口显示正在生成的正文片段。点击「停止」后保留输入，只有完整且结构检查通过的回答才进入历史。服务商仍可能对已处理的内容计费。
-- **悬浮按钮**　拖动标题栏空白区域可以移动窗口。图钉控制置顶。点击右上角减号，窗口收成桌面悬浮按钮。单击按钮可继续阅读，按住可拖动。
-- **系统托盘**　点击右上角叉号，或右键悬浮按钮选择「隐藏到托盘」。在 Windows 任务栏右下角单击句读图标即可展开。如果图标被折叠，请点击时钟旁的向上箭头。也可按 `Ctrl + Alt + K` 唤出或收起。
-- **退出**　右键单击托盘图标或悬浮按钮，选择「退出句读」。完全退出后快捷键会释放。
+<sub>示例根据<a href="tests/PublicExamples.cs">公开例句测试</a>中的两次拾取和两次追问整理。图中缩短了节点标题，实际回答随模型而异。</sub>
 
-## 数据与调用范围
+## 开始阅读
 
-当前主题、输入记录和已归档主题分开保存。系统保留上一次完整保存的副本。若当前资料损坏，启动时可选择恢复副本。需要备份时，退出句读后复制整个 `data` 目录。恢复加密文件需要原 Windows 账户及其 DPAPI 密钥。换机前请将重要主题导出成 Markdown。
+1. **安装句读**　Windows 10 / 11 x64 需要 .NET Framework 4.8 和 Microsoft Edge WebView2。[安装版](https://github.com/HaoTechGuy/JuDu/releases/download/v1.1.5/JuDu-1.1.5-x64.msi)随附 Node.js。[便携版](https://github.com/HaoTechGuy/JuDu/releases/download/v1.1.5/JuDu-1.1.5-portable.zip)需要在默认路径安装 Node.js 24.5 或更高版本。安装包尚未签名，可核对 [SHA-256 校验值](https://github.com/HaoTechGuy/JuDu/releases/download/v1.1.5/SHA256SUMS.txt)。
+2. **连接模型**　点击右上角的齿轮，选择 PJLab DeepInfer、DeepSeek 或其他兼容 OpenAI Chat Completions 的服务。填写自己的 API Key 和模型 ID，测试连接后保存。也可以[连接本机模型](docs/使用说明.md#其他兼容接口或本机模型)。
+3. **选择领域**　支持自动识别、计算机、人工智能、电磁学、工业软件、科学、PDE 和自定义领域。拾取文字后可核对原文，按 <kbd>Ctrl</kbd> + <kbd>Enter</kbd> 发送解读。遇到无法取词的 PDF，可以直接粘贴。
 
-历史与模型配置通过 Windows DPAPI 按当前账户加密，保存在 `%LOCALAPPDATA%\JuDuReader\data`。密钥不写入源码或安装包。切换服务或更改地址时需要重新配置密钥。使用 DeepSeek 官方接口时可以选用本机的 `DEEPSEEK_API_KEY`。
+## 问到一半，怎样接着读？
 
-发送解读和追问时，程序将选中的原文、问题、当前主题的相关上下文和综合答案发给你选择的模型服务。每次调用会带入最近 12 次拾取的要点、最近 90 次追问的简短记录、当前路径最近 5 个节点和明确引用的回答。较早的内容通过已有综合答案参与后续解读，完整历史保存在本机。问题编号提供回看入口。
+<table>
+  <tr>
+    <td width="50%" valign="top"><strong>回到某一次追问</strong><br>按 <kbd>Ctrl</kbd> + <kbd>F</kbd> 搜索原文、问题或回答。在「追问树」里选择「只看相关问题」，就能看到当前路径和引用过的内容。</td>
+    <td width="50%" valign="top"><strong>看懂答案怎样变化</strong><br>每次追问后，上方的综合答案会更新，下方保留本次回答。点击编号查看出处，点击「查看变化」对照前后两次综合答案。</td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>从旧问题重新出发</strong><br>打开旧回答，选择「从这里追问」建立分支。想从当时的进度重新阅读，可以创建截至该问的主题副本，原主题完整保留。</td>
+    <td valign="top"><strong>下次继续阅读</strong><br>按 <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>K</kbd> 收起或唤出窗口。每个主题保留阅读位置和草稿，也能把原文、问答与引用关系导出为 Markdown。</td>
+  </tr>
+</table>
 
-## 源码与测试
+## 哪些内容会发送给模型？
 
-使用 Windows x64、PowerShell 7 和 Node.js 24.18，在源码目录中执行 `npm ci --ignore-scripts`、`npm run check`、`npm test` 和 `npm run release`。构建说明、版本管理和验证范围见源码的 `docs` 目录。
+选中文字只会把它带到输入框。点击「解读」或发送追问时，句读将原文、问题和当前主题的相关内容发送给选定的服务。点击已标注的术语直接读取本次解读中的释义。
 
-集成测试使用运行在本机的真实 OpenAI 兼容模型服务，服务需要支持 JSON Schema 和模型列表。测试使用的地址为 `http://127.0.0.1:18273/v1`，模型别名为 `qwen-local`。测试模型和推理服务不包含在源码包或应用中。
+<details>
+<summary><strong>查看上下文范围和本机存储方式</strong></summary>
 
-1. `npm run test:live` 测试模型解读、连续追问、引用和恢复进度。可用环境变量 `JUDU_TEST_URL` 和 `JUDU_TEST_MODEL` 指定其他本机模型。
-2. 执行 `pwsh -File .\build.ps1 -TestHost`，再执行 `.\obj\DesktopTest.exe`。桌面测试使用独立目录和快捷键。
+- **解读和追问**　包含主题名称、阅读领域、当前原文、综合答案、最近 12 次拾取的要点，以及当前路径中最多 5 个相关节点。
+- **追问时额外包含**　本次问题、接着提问的那条回答、最近 90 次追问的简短记录，以及手动引用的回答。详见[上下文选择](web/scene.js)和[发送给模型的内容](core/model.mjs)。
+- **保存在本机**　阅读记录、草稿和模型设置通过 Windows DPAPI 按当前账户加密，保存在 `%LOCALAPPDATA%\JuDuReader\data`。导出的 Markdown 是明文文件。
+- **测试连接**　会向所选服务发送公开例句，可能产生调用费用。
+
+</details>
+
+## 本地开发
+
+在 Windows x64 上安装 PowerShell 7 和 Node.js 24.18.0，在仓库根目录运行以下命令。
+
+```powershell
+npm ci --ignore-scripts
+npm run check
+npm test
+npm run build
+```
+
+运行 `bin\句读.exe` 启动便携版。使用 `npm run release` 生成 MSI、便携程序、使用说明和校验清单。Windows 自动构建会运行 [16 项离线测试](tests/unit) 并核对安装包内容，无需配置模型密钥。
+
+[Windows 窗口与取词](native) · [阅读界面与追问树](web) · [Pi 模型调用](core) · [构建与集成测试](docs/开发与发布.md) · [验证记录](docs/验证记录.md)

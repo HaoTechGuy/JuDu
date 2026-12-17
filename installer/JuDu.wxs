@@ -18,7 +18,7 @@
           <Directory Id="APPROOT" Name="JuDuReader">
             <Component Id="DesktopReader" Guid="53405537-3B13-495F-B7CA-B6A983107D2C" Win64="yes">
               <File Id="AppFile" Name="JuDu.exe" Source="bin\JuDu.exe"/>
-              <File Id="Help" Name="使用说明.md" Source="README.md"/>
+              <File Id="Help" Name="使用说明.md" Source="docs\使用说明.md"/>
               <RegistryValue Root="HKCU" Key="Software\JuDuReader" Name="Version" Type="string" Value="$(var.Version)" KeyPath="yes"/>
               <RemoveFolder Id="AppFiles" Directory="APPROOT" On="uninstall"/>
               <RemoveFolder Id="EmptyPrograms" Directory="LOCALPROGRAMS" On="uninstall"/>

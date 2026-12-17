@@ -42,12 +42,12 @@ Assert-ReleaseTool 'WiX Light'
 $auditDir="obj\extract-$([guid]::NewGuid().ToString('N'))"
 & .\obj\wix\dark.exe -nologo $installer -x $auditDir -o obj\verified.wxs
 Assert-ReleaseTool 'WiX Dark'
-foreach($file in @{'AppFile'='bin\JuDu.exe';'Node'='obj\engine\node.exe';'Help'='README.md'}.GetEnumerator()){
+foreach($file in @{'AppFile'='bin\JuDu.exe';'Node'='obj\engine\node.exe';'Help'='docs\使用说明.md'}.GetEnumerator()){
     $inside=Join-Path $auditDir "File\$($file.Key)"
     if((Get-FileHash -LiteralPath $inside).Hash -ne (Get-FileHash -LiteralPath $file.Value).Hash){throw "安装包内容有误 $inside"}
 }
 Copy-Item -LiteralPath .\bin\句读.exe -Destination .\release -Force
-Copy-Item -LiteralPath .\README.md -Destination .\release\使用说明.md -Force
+Copy-Item -LiteralPath .\docs\使用说明.md -Destination .\release\使用说明.md -Force
 Compress-Archive -LiteralPath .\web,.\native,.\core,.\tests,.\notices,.\branding,.\README.md,.\package.json,.\package-lock.json,.\build.ps1,.\release.ps1,.\vite.config.js,.\eslint.config.js,.\.gitignore,.\installer,.\docs,.\.github -DestinationPath "release\JuDu-$version-source.zip" -Force
 Get-ChildItem .\release -File | Where-Object Name -ne 'SHA256SUMS.txt' | Sort-Object Name |
     ForEach-Object {"$((Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant())  $($_.Name)"} |

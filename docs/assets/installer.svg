@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 184 54" width="184" height="54" role="img" aria-labelledby="title">
+  <title id="title">下载安装版，MSI，27.79 MiB</title>
+  <defs>
+    <linearGradient id="jade" x2="1" y2="1">
+      <stop stop-color="#087964"/>
+      <stop offset="1" stop-color="#045447"/>
+    </linearGradient>
+  </defs>
+  <rect x=".5" y=".5" width="183" height="53" rx="11" fill="url(#jade)" stroke="#348b79"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
+    <path d="M31 14v16m-7-7 7 7 7-7" stroke="#fff"/>
+    <path d="M20 31v5q0 2 2 2h18q2 0 2-2v-5" stroke="#a3ebce"/>
+  </g>
+  <g font-family="Microsoft YaHei UI,PingFang SC,Noto Sans CJK SC,system-ui,sans-serif">
+    <text x="57" y="24" font-size="16" font-weight="700" fill="white">下载安装版</text>
+    <text x="57" y="42" font-size="12" font-weight="500" fill="#d3f5e5">MSI &#160;·&#160; 27.79 MiB</text>
+  </g>
+</svg>
