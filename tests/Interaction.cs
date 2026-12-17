@@ -5,18 +5,48 @@ using System.Windows.Forms;
 
 namespace JuDu {
     internal static partial class DesktopTest {
-        static async Task CheckPopup(ReaderWindow w,string trigger,string popup){
-            await Click(w,trigger);
-            await Wait(w,"q('"+popup+"').open");
-            await Task.Delay(310);
+        static async Task<Rectangle> CheckPopupBounds(ReaderWindow w,string trigger,string popup){
             var test="const box=q('"+popup+"'),r=box.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom,box.scrollWidth-box.clientWidth].map(v=>Math.round(v*devicePixelRatio));";
             var values=Service.Json.Deserialize<int[]>(await Js(w,test));
             var p=w.Browser.PointToScreen(new Point(values[0],values[1]));
             var rect=new Rectangle(p.X,p.Y,values[2]-values[0],values[3]-values[1]);
-            if(!w.ReadingBounds.Contains(rect)||values[4]>1)throw new Exception(trigger+" 超出正文 "+w.ReadingBounds+" 弹窗 "+rect);
+            // WebView2 还包含侧栏预留空间，使用窗口客户区与正文的交集检查可见边界。
+            var visible=Rectangle.Intersect(w.ReadingBounds,w.RectangleToScreen(w.ClientRectangle));
+            if(rect.Width<=0||rect.Height<=0||!visible.Contains(rect)||values[4]>1)
+                throw new Exception(trigger+" 超出可见正文 "+visible+" 弹窗 "+rect);
+            if(trigger=="#field"){
+                var readable=await Js(w,"const d=q('#chooser'),r=d.getBoundingClientRect(),rows=[...d.querySelectorAll('[data-option]')];"+
+                    "return d.open&&rows.length>=9&&rows.every(row=>{const b=row.getBoundingClientRect();"+
+                    "return b.width>0&&b.height>0&&b.left>=r.left&&b.right<=r.right&&row.scrollWidth<=row.clientWidth+1;});");
+                if(readable!="true")throw new Exception("领域选项超出面板或被横向裁切");
+            }
+            return rect;
+        }
+        static async Task CheckPopup(ReaderWindow w,string trigger,string popup){
+            await Click(w,trigger);
+            await Wait(w,"q('"+popup+"').open");
+            await Task.Delay(310);
+            var rect=await CheckPopupBounds(w,trigger,popup);
             Console.WriteLine(trigger+" "+w.Side+" "+w.ReadingBounds+" 弹窗 "+rect);
             await Click(w,popup=="#chooser"?"#chooser [data-close]":"#task [data-act=dismiss]");
             await Wait(w,"!q('"+popup+"').open");
+        }
+        static async Task CheckDomainTransition(ReaderWindow w,bool opening){
+            var trigger=opening?"#subject":"#lens [data-act=close]";
+            await Js(w,"click('"+trigger+"');click('#field');return q('#chooser').open;");
+            var start=System.Diagnostics.Stopwatch.StartNew();
+            int samples=0;
+            do{
+                await CheckPopupBounds(w,"#field","#chooser");
+                samples++;
+                await Task.Delay(16);
+            }while(start.ElapsedMilliseconds<450);
+            await AwaitSide(w,opening);
+            var rect=await CheckPopupBounds(w,"#field","#chooser");
+            Console.WriteLine("侧栏 "+w.Side+(opening?" 展开":" 收起")+"，检查 "+samples+" 次，领域面板左右间距 "+
+                (rect.Left-w.ReadingBounds.Left)+" / "+(w.ReadingBounds.Right-rect.Right));
+            await Click(w,"#chooser [data-close]");
+            await Wait(w,"!q('#chooser').open");
         }
         static async Task DragEdge(ReaderWindow w,string side,int dx,int dy){
             var data=await Js(w,"const box=q('#window-edges [data-edge="+side+"]').getBoundingClientRect();return [Math.round(box.x+box.width/2),Math.round(box.y+box.height/2)];");
@@ -33,6 +63,12 @@ namespace JuDu {
             var area=Screen.FromControl(w).WorkingArea;
             await CheckPopup(w,"#field","#chooser");
             await CheckPopup(w,"#skill","#chooser");
+            if(w.Side!="inside"){
+                await CheckDomainTransition(w,true);
+                await CheckPopup(w,"#field","#chooser");
+                await CheckPopup(w,"#skill","#chooser");
+                await CheckDomainTransition(w,false);
+            }
             var origin=w.ReadingBounds;
             await DragEdge(w,"nw",75,55);
             var small=w.ReadingBounds;
@@ -48,11 +84,12 @@ namespace JuDu {
             await CheckPopup(w,"#field","#chooser");
             await CheckPopup(w,"#skill","#chooser");
             await CheckPopup(w,"#bar [data-act=settings]","#modal");
-            await Click(w,"#subject");
-            await AwaitSide(w,true);
-            await CheckPopup(w,"#field","#chooser");
-            await Click(w,"#lens [data-act=close]");
-            await AwaitSide(w,false);
+            if(w.Side!="inside"){
+                await CheckDomainTransition(w,true);
+                await CheckPopup(w,"#field","#chooser");
+                await CheckPopup(w,"#skill","#chooser");
+                await CheckDomainTransition(w,false);
+            }
             var before=w.ReadingBounds;
             await DragEdge(w,"se",-180,-180);
             var minimum=w.ReadingBounds;
