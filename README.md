@@ -21,7 +21,10 @@
   <a href="#开始阅读">快速开始</a>　·　<a href="docs/使用说明.md">使用指南</a>　·　<a href="docs/版本说明.md">更新记录</a>　·　<a href="docs/开发与发布.md">本地构建</a>　·　<a href="https://github.com/HaoTechGuy/JuDu/issues">反馈问题</a>
 </p>
 
-![同一个主题中的两次拾取与两次追问。左侧标出原文中“梯度”的含义，右侧的追问树用金色连线表示第 2 问引用了第 1 问。](docs/assets/reading.png)
+<picture>
+  <source media="(max-width: 680px)" srcset="docs/assets/reading-narrow.png">
+  <img src="docs/assets/reading.png" alt="原文中点选“梯度”查看释义。追问树展示同一个主题的两次拾取和两次追问，金色连线表示第 2 问引用了第 1 问。">
+</picture>
 
 ## 从一个术语到两次追问
 
@@ -43,9 +46,7 @@
 
 设损失函数为 $L(x)=(x-2)^2$。从 $x=3$ 出发，梯度为 $L'(3)=2$。把梯度和学习率代入更新公式。
 
-```math
-x_1 = 3 - 0.8 \times 2 = 1.4
-```
+> $x_1 = 3 - 0.8 \times 2 = 1.4$
 
 这一步从 3 走到 **1.4**，越过了最低点 2。打开「追问树」，绿色连线标出当前分支。沿着金色连线可以找到引用的第 1 问，重读当时的回答，或者从那里换个角度继续提问。
 
