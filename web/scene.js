@@ -1,4 +1,6 @@
-export const fields=['自动识别','计算机','人工智能','电磁学','工业软件','科学','PDE','自定义']
+import {getSkill} from '../core/skills.mjs'
+import {materials} from '../core/sources.mjs'
+export const fields=['自动识别','计算机','人工智能','金融','电磁学','工业软件','科学','PDE','自定义']
 export const isQuestion=n=>n?.type==='question'
 const cache=new WeakMap()
 // 每个主题按写入顺序建立索引，切换主题后旧索引可由运行时自动回收。
@@ -54,7 +56,7 @@ export const related=(t,id)=>{
 export const clip=(text,max)=>[...text].length>max?[...text].slice(0,max).join('')+'…':text
 export function topic(field='自动识别',name=''){
   return {name,field,id:crypto.randomUUID(),nodes:[{id:'root',label:name||'新主题',title:name||'新主题',type:'topic'}],
-    active:null,trail:[],drafts:{},input:'',archive:false,summary:[],previous:[],updated:null,clock:Date.now()}
+    active:null,trail:[],drafts:{},input:'',skillId:'read',attachments:[],archive:false,summary:[],previous:[],updated:null,clock:Date.now()}
 }
 export function draft(t){return t.drafts[t.active]||={text:'',ref:null,pos:0}}
 export function visit(t,id,push=true){
@@ -63,7 +65,7 @@ export function visit(t,id,push=true){
   t.active=id
   t.clock=Date.now()
 }
-export function prepare(t,kind,input,ref=null){
+export function prepare(t,kind,input,ref=null,custom=[]){
   const parent=byId(t,t.active)
   const captured=kind==='ask'?sourceOf(t,parent):null
   const source=captured?captured.original:input
@@ -75,13 +77,18 @@ export function prepare(t,kind,input,ref=null){
   for(let n=parent;n&&n.type!=='topic'&&selected.length<5;n=byId(t,n.parent)){
     if(kind!=='ask'||n!==parent)selected.unshift(describe(n))
   }
-  return {kind,field,topic:t.name,source,previousReadings:captures(t).slice(-12).map(n=>({label:n.label,meaning:n.key})),
+  const attached=kind==='ask'?(draft(t).attachments??parent.attachments??captured.attachments??[]):(t.attachments||[])
+  const skill=getSkill(t.skillId,custom)
+  return {kind,field,topic:t.name,source,skill,attachments:attached,
+    materials:materials(source,kind==='ask'?input:'',attached),
+    previousReadings:captures(t).slice(-12).map(n=>({label:n.label,meaning:n.key})),
     previousSynthesis:t.summary.map(p=>p.text),questions:memory,context:selected,
     ...(kind==='ask'?{question:input,next:questions(t).length+1,parent:describe(parent),citation:describe(citation)}:{})}
 }
 export function commit(t,job,result,ref){
   const id='n'+t.nodes.length
-  const n={...result,id,time:Date.now(),label:clip(result.label,15)}
+  const n={...result,id,time:Date.now(),label:clip(result.label,15),skill:job.skill.name,
+    materials:job.materials,attachments:job.attachments}
   if(job.kind==='capture'){
     if(!t.name){
       t.name=n.label
@@ -89,6 +96,7 @@ export function commit(t,job,result,ref){
     }
     Object.assign(n,{type:'source',title:n.label,parent:'root',original:job.source,field:job.field})
     t.input=''
+    t.attachments=[]
   }else{
     const parent=byId(t,t.active)
     Object.assign(n,{type:'question',title:job.question,parent:parent.id,sourceId:sourceOf(t,parent).id,ref})
@@ -135,6 +143,8 @@ export function align(text,groups){
   let cursor=0
   const result=[]
   for(const [part,label] of groups){
+    // 同时出现整句与其中的短语时，保留能分别标注的短语。
+    if(part===text&&groups.some(([phrase])=>phrase!==part&&phrase.trim()&&text.includes(phrase)))continue
     const start=text.indexOf(part,cursor)
     if(start<cursor)continue
     if(start>cursor)result.push([text.slice(cursor,start),''])

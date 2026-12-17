@@ -48,6 +48,7 @@ foreach($file in @{'AppFile'='bin\JuDu.exe';'Node'='obj\engine\node.exe';'Help'=
 }
 Copy-Item -LiteralPath .\bin\句读.exe -Destination .\release -Force
 Copy-Item -LiteralPath .\docs\使用说明.md -Destination .\release\使用说明.md -Force
+Compress-Archive -LiteralPath .\bin\句读.exe,.\docs\使用说明.md -DestinationPath "release\JuDu-$version-portable.zip" -Force
 Compress-Archive -LiteralPath .\web,.\native,.\core,.\tests,.\notices,.\branding,.\README.md,.\package.json,.\package-lock.json,.\build.ps1,.\release.ps1,.\vite.config.js,.\eslint.config.js,.\.gitignore,.\installer,.\docs,.\.github -DestinationPath "release\JuDu-$version-source.zip" -Force
 Get-ChildItem .\release -File | Where-Object Name -ne 'SHA256SUMS.txt' | Sort-Object Name |
     ForEach-Object {"$((Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant())  $($_.Name)"} |

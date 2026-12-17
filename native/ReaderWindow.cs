@@ -335,7 +335,7 @@ namespace JuDu {
                     case "load":
                         var current=await Task.Run(()=>Storage.Current());
                         value=new {workspace=current,state=current==null?service.Read("library"):null,
-                            plan=Presentation(),prefs,config=service.Config.View(),pickup=PickupKey,toggle=WindowKey};
+                            plan=Presentation(),prefs,config=service.Config.View(),pickup=PickupKey,toggle=WindowKey,skills=service.Read("skills-v1")};
                         break;
                     case "input-state":value=await Task.Run(()=>Storage.Journal());break;
                     case "preserve-input":Storage.PreserveInput();break;
@@ -360,6 +360,12 @@ namespace JuDu {
                         value=prefs;
                         break;
                     case "settings":service.Configure(r.config);value=service.Config.View();break;
+                    case "save-skills":
+                        if(String.IsNullOrEmpty(r.text)||r.text.Length>256000)throw new ArgumentException("Skill 内容过长。");
+                        service.Save("skills-v1",r.text);
+                        break;
+                    case "lookup":value=await Sources.Search(r.name,r.text);break;
+                    case "open-source":Sources.Open(r.text);break;
                     case "test":value=await service.Ask(new {kind="test"},r.config.Prepare(service.Config));break;
                     case "models":value=await service.Ask(new {kind="models"},r.config.Prepare(service.Config,true));break;
                     case "keys":

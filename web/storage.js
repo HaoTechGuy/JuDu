@@ -18,8 +18,8 @@ export function validate(t){
 }
 
 export function journal({t,labels,pin,customField},revision){
-  const {id,active,clock,drafts,field,input,trail,view}=t
-  return {revision,labels,pin,customField,t:{id,active,clock,drafts,field,input,trail,view}}
+  const {id,active,clock,drafts,field,input,trail,view,skillId,attachments}=t
+  return {revision,labels,pin,customField,t:{id,active,clock,drafts,field,input,trail,view,skillId,attachments}}
 }
 
 export function hydrate(state,input){
@@ -116,11 +116,17 @@ export function exportMarkdown(t){
       out.push(literal('接着'+(numbers.has(parent.id)?'第 '+numbers.get(parent.id)+' 问':parent.title)+
         (item.ref?'，引用第 '+numbers.get(item.ref)+' 问':'')+'。'))
     }
+    if(item.skill)out.push(literal('Skill · '+item.skill))
     out.push(literal(item.text))
     if(item.formula)out.push(literal(item.formula))
     if(item.key!==item.text)out.push(literal(item.key))
     if(item.terms?.length)out.push('### 术语解释',...item.terms.map(v=>literal(v.word+'　'+v.definition+' '+v.role)))
     if(item.background?.length)out.push('### 补充知识',...item.background.map(v=>literal(v.title+'　'+v.text)))
+    if(item.materials?.length||item.evidence?.length){
+      out.push('### 事实来源',literal('O · 本次拾取的原文。摘录已匹配文字，结论仍需核对。'))
+      for(const r of item.materials||[])out.push(literal([r.id+' · '+r.kind+' · '+r.title,r.date,r.url,r.text].filter(Boolean).join('\n')))
+      for(const e of item.evidence||[])out.push(literal('['+e.id+'] '+e.claim+'\n摘录　'+e.quote))
+    }
   }
   return out.join('\n\n')+'\n'
 }

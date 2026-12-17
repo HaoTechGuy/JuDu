@@ -1,9 +1,11 @@
 import {createIcons,BookOpenText,Pin,Minus,Square,Settings2,History,X,ChevronDown,ChevronRight,ChevronLeft,
+  Sparkles,Monitor,BrainCircuit,Landmark,Magnet,Boxes,FlaskConical,Sigma,PenLine,Calculator,ListChecks,GraduationCap,ChartNoAxesCombined,Puzzle,Library,ExternalLink,
   GripHorizontal,ArrowRight,ArrowLeft,ArrowUp,ArrowUpRight,ScanText,Link2,ClipboardPaste,TextQuote,
   Copy,Check,Plus,Route,CornerDownRight,GitFork,Search,Archive,Undo2,BookMarked,Lightbulb} from 'lucide'
 import {byId,captures,num,questions,sourceOf,isQuestion,related,align,clip,childrenOf} from './scene.js'
 export const $=s=>document.querySelector(s)
 export const icons=()=>createIcons({icons:{BookOpenText,Pin,Minus,Square,Settings2,History,X,ChevronDown,ChevronRight,ChevronLeft,
+  Sparkles,Monitor,BrainCircuit,Landmark,Magnet,Boxes,FlaskConical,Sigma,PenLine,Calculator,ListChecks,GraduationCap,ChartNoAxesCombined,Puzzle,Library,ExternalLink,
   GripHorizontal,ArrowRight,ArrowLeft,ArrowUp,ArrowUpRight,ScanText,Link2,ClipboardPaste,TextQuote,
   Copy,Check,Plus,Route,CornerDownRight,GitFork,Search,Archive,Undo2,BookMarked,Lightbulb},attrs:{'aria-hidden':'true','stroke-width':1.8}})
 export const esc=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
@@ -55,13 +57,32 @@ export function quote(src,labels,word='') {
     <div class="phrases">${labels?'<div class="sentence annotated">'+spans+'</div>':terms(src.original,src,word)}</div>
     ${chips?'<div class="words">'+chips+'</div>':''}</div>`
 }
+function sources(t,n) {
+  const src=sourceOf(t,n)
+  const saved=n.type==='term'?src:n
+  const rows=[{id:'O',kind:'用户原文',title:nameOf(t,src),text:src.original},...(saved.materials||[])]
+  const matched=n.evidence||[]
+  const hint=matched.length?matched.length+' 条摘录匹配':'结论待核实'
+  const finance=src.field==='金融'
+  return `<details class="evidence" ${finance?'open':''}><summary>${i('library')}事实来源 <small>${hint}</small>${i('chevron-down')}</summary>
+    ${finance?'<div class="finance-note">金融数据和推断需查原始披露。概念摘要无法证明公司业绩或未来收益。</div>':''}
+    <p>${matched.length?'仅核对了摘录文字，请结合上下文判断结论。':'以下是阅读材料，模型解释和推算需要另行核实。'}${n.rejected?' 已排除 '+n.rejected+' 条无法匹配的引用。':''}</p>
+    ${rows.map((r,j)=>{
+      const links=matched.filter(e=>e.id===r.id)
+      const title=j&&r.url?btn('open-source',esc(r.title)+i('external-link'),'source-link',`data-id="${esc(saved.id)}" data-index="${j-1}"`):esc(r.title)
+      return `<div class="source-item"><small>${esc(r.id)} · ${esc(r.kind)}${r.date?' · '+esc(r.date):''}</small>
+        <strong>${j?title:preview(src.id,title+i('arrow-up-right'),'source-link')}</strong>
+        ${links.map(e=>'<p>'+esc(e.claim)+'</p><blockquote>'+esc(e.quote)+'</blockquote>').join('')}
+        ${links.length||(!j&&r.text.length>150)?'<details><summary>查看材料</summary><p>'+esc(r.text)+'</p></details>':'<p>'+esc(r.text)+'</p>'}</div>`
+    }).join('')}</details>`
+}
 function response(t,n) {
   const src=sourceOf(t,n)
   const extra=n.background?.length?`<section class="background"><strong>${i('lightbulb')}补充知识</strong>
     ${n.background.map((a,j)=>`<details ${j===0&&n.type==='source'?'open':''}><summary>${esc(a.title)}</summary><p>${terms(a.text,src)}</p></details>`).join('')}</section>`:''
   return `<p class="prose">${terms(n.text,src)}</p>
     ${n.formula?`<div class="math" data-formula>${esc(n.formula)}</div>`:''}
-    ${n.key!==n.text?`<p class="conclusion">${n.type==='term'?'<b>在这句话里</b> ':''}${terms(n.key,src)}</p>`:''}${extra}`
+    ${n.key!==n.text?`<p class="conclusion">${n.type==='term'?'<b>在这句话里</b> ':''}${terms(n.key,src)}</p>`:''}${src.field==='金融'?sources(t,n)+extra:extra+sources(t,n)}`
 }
 export function answer(t,n,labels){
   const parent=byId(t,n.parent)
@@ -74,6 +95,7 @@ export function answer(t,n,labels){
     ${n.type!=='source'?preview(src.id,i('text-quote')+'原文','origin-btn'):''}
     ${btn('copy',i('copy'),'square',`data-id="${n.id}" aria-label="复制回答" title="复制回答"`)}</div>
     ${n.type==='source'?quote(n,labels):''}
+    ${n.skill?'<div class="used-skill">'+i('sparkles')+esc(n.skill)+' · '+esc(src.field)+'</div>':''}
     <h2>${head}${n.english&&n.english!==n.word?`<span class="en">${esc(n.english)}</span>`:''}</h2>
     ${response(t,n)}`
 }

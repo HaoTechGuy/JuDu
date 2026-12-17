@@ -47,6 +47,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 if(Test-Path -LiteralPath .\obj\assets.zip){Remove-Item -LiteralPath .\obj\assets.zip}
 [System.IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path $pack).Path,(Join-Path $PSScriptRoot 'obj\assets.zip'))
 $refs='System.Web.Extensions','System.Security','System.Drawing','System.Windows.Forms','System.IO.Compression','System.IO.Compression.FileSystem' | ForEach-Object {"/r:$framework\$_.dll"}
+$refs+="/r:$framework\System.Net.Http.dll"
 $refs+='/link:obj\uia\lib\net45\Interop.UIAutomationClient.dll'
 $refs+=$libs | ForEach-Object {"/r:$pack\$_"}
 $parameters=@('/nologo','/codepage:65001','/optimize+','/platform:x64','/win32manifest:native\app.manifest','/win32icon:obj\reader.ico','/resource:obj\assets.zip,assets.zip')+$refs

@@ -3,6 +3,10 @@ import {Library,exportMarkdown,hydrate} from './storage'
 import {createDrawer} from './motion'
 import {bindWindow} from './window'
 import {appendDefinition,ReadingPosition,openMode} from './reading'
+import {choose,editSkill,setPickers} from './chooser'
+import {showCount,attachDialog} from './materials'
+import {customSkill} from '../core/skills.mjs'
+import {allowedURL} from '../core/sources.mjs'
 import {$,esc,i,icons,btn,summary,answer,dock,lens,merged,records,quote,nameOf} from './view'
 import lucideNotice from '../node_modules/lucide/LICENSE?raw'
 import mermaidNotice from '../node_modules/@mermaid-js/mermaid-base/LICENSE?raw'
@@ -14,6 +18,7 @@ const callbacks=new Map()
 let serial=0,t,library,config,mode,panel,busy,saveTimer,toastTimer,folded=false,labels=true,pin=true,focus=false
 let panelStack=[],selection='',returnAction,customField=''
 let prefs,started=false,changing=false,settingsRevision=0
+let customSkills=[]
 const storage=new Library(call,()=>({t,library,labels,pin,customField}))
 const drawer=createDrawer(host,$('#layout'),$('#lens'),$('#reader'))
 bindWindow(host,$('#bar'))
@@ -117,7 +122,7 @@ host.addEventListener('message',({data})=>{
   }
   if(data.op==='collapse'){action({act:data.tray?'tray':'mini'}).catch(fail);return}
   if(data.op==='capture'){
-    if(!t||busy||changing||$('#modal').open){toast('请先完成当前操作，再拾取文字。');return}
+    if(!t||busy||changing||$('#modal').open||$('#chooser').open){toast('请先完成当前操作，再拾取文字。');return}
     offerCapture(data.text||t.input)
     if(data.error)warn(data.error)
     return
@@ -130,9 +135,36 @@ host.addEventListener('message',({data})=>{
 })
 function setField(){
   const builtIn=fields.includes(t.field)
-  $('#field').value=builtIn?t.field:'自定义'
-  $('#custom').hidden=$('#field').value!=='自定义'
+  if(t.skillId?.startsWith('user-')&&!customSkills.some(item=>item.id===t.skillId)){
+    t.skillId='read'
+    toast('原 Skill 已移除，本主题使用通俗解读。')
+  }
+  setPickers(t,customSkills)
   $('#custom').value=builtIn?customField:t.field
+}
+function openPicker(field){
+  const anchor=field?$('#field'):mode==='capture'?$('#skill'):$('#ask-skill')
+  choose({field,anchor,current:field?anchor.value:t.skillId||'read',custom:customSkills,
+    onPick(option){
+      if(field){
+        anchor.value=option.id
+        anchor.dispatchEvent(new Event('input',{bubbles:true}))
+        if(option.id==='自定义')$('#custom').focus()
+      }else{
+        t.skillId=option.id
+        setField();icons();deferStore()
+      }
+    },
+    onEdit(base){
+      editSkill(base,customSkills,dialog,async(items,id)=>{
+        await call('save-skills',{text:JSON.stringify(items)})
+        customSkills=items
+        t.skillId=id
+        setField();icons()
+        await store()
+      },fail)
+    }
+  })
 }
 function inputChanged(){
   $('#length').textContent=source.value.length+' / 6000'
@@ -197,11 +229,12 @@ function render(){
   $('#answer').hidden=$('#dock').hidden=capture
   $('#synthesis').hidden=capture||!t.summary.length
   $('#model-label').innerHTML=i('settings-2')+esc(modelName())+i('chevron-right')
+  setField()
+  showCount(t,mode)
   if(capture){
     $('#pick-label').textContent=captures(t).length?'第 '+(captures(t).length+1)+' 次拾取':'读懂一段话'
     $('[data-act="cancel-pick"]').hidden=!n
     source.value=t.input
-    setField()
     inputChanged()
   }else{
     $('#synthesis').innerHTML=summary(t,folded)
@@ -262,6 +295,7 @@ function working(flag,message){
   }
   source.readOnly=textInput.readOnly=flag
   $('#field').disabled=$('#custom').disabled=flag
+  for(const el of $all('#skill,#ask-skill,[data-act="sources"]'))el.disabled=flag
   if(mode==='capture')inputChanged()
   else sync()
 }
@@ -272,7 +306,7 @@ async function request(kind,value){
   closeSide()
   warn('')
   const ref=kind==='ask'?draft(t).ref:null
-  const job=prepare(t,kind,value.trim(),ref)
+  const job=prepare(t,kind,value.trim(),ref,customSkills)
   working(true,kind==='ask'?'正在整理上下文':'正在解读原文')
   try{
     await store()
@@ -382,7 +416,7 @@ function settings(){
     <select id="format"><option value="json">JSON 对象</option><option value="schema">JSON Schema（支持结构化输出的模型）</option><option value="text">依照提示词返回 JSON</option></select>
     <p>密钥与历史由当前 Windows 账户加密保存。测试连接只发送公开例句。</p>
     ${btn('test','测试连接','outline')}<span id="test-result"></span>
-    <details><summary>关于句读</summary><p>Windows 桌面阅读器 1.1.5 · Pi AI 1.10.0<br>本机资料目录 %LOCALAPPDATA%\\JuDuReader\\data</p>
+    <details><summary>关于句读</summary><p>Windows 桌面阅读器 1.2.0 · Pi AI 1.10.0<br>本机资料目录 %LOCALAPPDATA%\\JuDuReader\\data</p>
     <pre id="licenses"></pre></details>`,'保存设置',async()=>{
       config=await call('settings',{config:readSettings()})
       render()
@@ -438,6 +472,7 @@ async function action(d){
   if(act==='maximize'){drawer.settle();return call('maximize')}
   if(act==='stop'){stopRequested=true;return call('cancel')}
   if(act==='mini'||act==='tray'){
+    if($('#chooser').open)$('#chooser').close()
     drawer.settle()
     await store()
     return call(act,{flag:!busy&&!changing&&!$('#modal').open})
@@ -451,6 +486,13 @@ async function action(d){
   warn('')
   if(d.preview)return openSide(d.preview==='root'?'path':'preview',d.preview,true)
   switch(act){
+    case 'field-menu':case 'skill-menu':return openPicker(act==='field-menu')
+    case 'sources':return attachDialog(t,mode,dialog,call,store,fail)
+    case 'open-source':{
+      const url=byId(t,d.id)?.materials?.[Number(d.index)]?.url
+      if(!allowedURL(url))throw Error('暂不支持这个来源地址。')
+      return call('open-source',{text:url})
+    }
     case 'keys':return call('keys')
     case 'models':{
       const control=$('[data-act="models"]')
@@ -603,6 +645,7 @@ $('#modal').addEventListener('submit',async e=>{
   finally{if(submit)submit.disabled=false}
 })
 $('#modal').addEventListener('close',()=>{
+  if($('#modal').open)return
   $('#modal').replaceChildren()
   call('compact',{flag:mode==='capture'}).catch(fail)
 })
@@ -616,6 +659,7 @@ document.addEventListener('input',e=>{
     $('#custom').hidden=!custom
     customField=$('#custom').value
     t.field=custom?(customField.trim()||'自定义'):$('#field').value
+    if(input.id==='field'){setField();icons()}
     deferStore()
   }else if(input.id==='provider'){
     selectProvider()
@@ -645,7 +689,10 @@ document.addEventListener('input',e=>{
 })
 textInput.addEventListener('blur',()=>{if(active())draft(t).pos=textInput.selectionStart})
 document.addEventListener('keydown',e=>{
-  if(e.isComposing||e.keyCode===229||$('#modal').open)return
+  if(e.isComposing||e.keyCode===229||$('#modal').open||$('#chooser').open)return
+  if(e.key==='ArrowDown'&&e.target.matches('#field,#skill,#ask-skill')){
+    e.preventDefault();e.target.click();return
+  }
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'&&started&&!changing){
     e.preventDefault()
     const view=active()?'history':'topics'
@@ -687,7 +734,7 @@ async function start(){
   ;({t,library,labels,pin,customField}=state)
   mode=openMode(t)
   folded=!!t.view?.folded
-  $('#field').innerHTML=fields.map(v=>'<option>'+v+'</option>').join('')
+  customSkills=JSON.parse(initial.skills||'[]').map(v=>customSkill(v.id,v.name,v.instruction))
   showKeys(initial.pickup,initial.toggle)
   await call('pin',{flag:pin})
   if(!initial.workspace&&initial.state)await storage.save(true)

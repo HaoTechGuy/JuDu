@@ -9,7 +9,7 @@ using Microsoft.Web.WebView2.Core;
 namespace JuDu {
     internal static partial class DesktopTest {
         static string root,dir;
-        static bool migration,badge,switching,drawer,review,offline,online,maximize;
+        static bool migration,badge,switching,drawer,review,offline,online,maximize,readingTools,lookup;
         static int result=1;
         [STAThread]
         static int Main(string[] args){
@@ -24,6 +24,8 @@ namespace JuDu {
             maximize=args.Length>=1&&args[0]=="--maximize";
             review=args.Length==2&&args[0]=="--review";
             offline=args.Length==1&&args[0]=="--offline";
+            readingTools=args.Length==1&&args[0]=="--reading-tools";
+            lookup=args.Length==1&&args[0]=="--lookup";
             online=args.Length==2&&args[0]=="--public-examples"&&args[1]=="--allow-four-requests";
             if(migration||review||(maximize&&args.Length==2)) {
                 Directory.CreateDirectory(Path.Combine(root,"data"));
@@ -56,6 +58,7 @@ namespace JuDu {
             using(var settings=new Service(root,dir)){
                 settings.Save("preferences",Service.Json.Serialize(new Preferences{pickup="U",toggle="I"}));
                 if(offline)settings.Configure(new Options{provider="custom",url="http://127.0.0.1:0/v1",model="qwen-local",env=false});
+                if(readingTools)settings.Configure(new Options{provider="custom",url="http://127.0.0.1:18273/v1",model="qwen-local",env=false,schema=true});
             }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
@@ -67,6 +70,8 @@ namespace JuDu {
                 win.Shown+=async(s,e)=>{
                     try {
                         if(maximize)await CheckMaximized(win);
+                        else if(readingTools)await CheckReadingTools(win);
+                        else if(lookup)await CheckLookup(win);
                         else if(online)await CheckPublicExamples(win);
                         else if(offline)await CheckOffline(win);
                         else if(review)await Review(win);
