@@ -217,6 +217,7 @@ namespace JuDu {
                 Core.NavigationStarting+=(s,args)=>{
                     args.Cancel=args.Uri!=Page;
                     if(!args.Cancel&&Browser==web){
+                        if(picture!=null&&queuedPickup==null)ReleasePicture(picture.id);
                         loaded=FlushOnClose=false;
                         if(!mini)Cover();
                     }
@@ -337,7 +338,7 @@ namespace JuDu {
                     case "load":
                         var current=await Task.Run(()=>Storage.Current());
                         value=new {workspace=current,state=current==null?service.Read("library"):null,
-                            plan=Presentation(),prefs,config=service.Config.View(),pickup=PickupKey,toggle=WindowKey,
+                            plan=Presentation(),prefs,config=service.Config.View(),pickup=PickupKey,toggle=WindowKey,snip=shortcuts.Snip,
                             skills=service.Read("skills-v1"),readerProfile=service.Read("reading-profile-v1")};
                         break;
                     case "input-state":value=await Task.Run(()=>Storage.Journal());break;
@@ -358,7 +359,7 @@ namespace JuDu {
                     case "fetch-topic":value=await Task.Run(()=>Storage.LoadTopic(r.text));break;
                     case "export":value=Storage.Export(this,r.name,r.text);break;
                     case "shortcut":
-                        shortcuts.Change(prefs,r.name,r.text);
+                        shortcuts.Change(prefs,r.name,r.text,r.shortcut);
                         service.Save("preferences",Service.Json.Serialize(prefs));
                         value=prefs;
                         break;
@@ -404,7 +405,14 @@ namespace JuDu {
                     case "tray":Park(ReaderMode.Tray,r.flag);break;
                     case "settled":StartSleep();return;
                     case "exit":FlushOnClose=false;Close();return;
-                    case "paste":value=Clipboard.GetText(TextDataFormat.UnicodeText);break;
+                    case "paste":value=PasteMaterial(Clipboard.GetDataObject(),r.flag);break;
+                    case "snip":value=picture=await SelectArea();break;
+                    case "ocr":
+                        string encoded=CurrentPicture(r.name).data;
+                        value=await Task.Run(()=>ReadingImage.ReadText(encoded));
+                        break;
+                    case "vision":value=await ReadPicture(r.name,r.text);break;
+                    case "drop-image":ReleasePicture(r.name);break;
                     case "copy":Clipboard.SetText(r.text);break;
                     default:throw new InvalidOperationException("未知操作。");
                 }
@@ -458,8 +466,10 @@ namespace JuDu {
                 return;
             }
             if(m.Msg==0x312){
+                if(snipping)return;
                 if(m.WParam.ToInt32()==1)Pickup();
                 if(m.WParam.ToInt32()==2){if(mini||GetForegroundWindow()!=Handle)Reveal();else RequestPark(lastPark);}
+                if(m.WParam.ToInt32()==3)SnipShortcut();
                 return;
             }
             base.WndProc(ref m);

@@ -12,6 +12,7 @@ namespace JuDu {
         public string provider {get;set;}
         public string url {get;set;}
         public string model {get;set;}
+        public string vision {get;set;}
         public bool env {get;set;}
         public bool json {get;set;}
         public bool schema {get;set;}
@@ -22,10 +23,12 @@ namespace JuDu {
             env=HasEnv("DEEPINFER_API_KEY");json=true;
         }
         public static bool HasEnv(string key){return !String.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(key));}
-        public object View(){return new {provider,url,model,env,json,schema,hasKey=!String.IsNullOrEmpty(token),hasEnv=HasEnv("DEEPSEEK_API_KEY"),hasLab=HasEnv("DEEPINFER_API_KEY")};}
+        public object View(){return new {provider,url,model,vision,env,json,schema,hasKey=!String.IsNullOrEmpty(token),hasEnv=HasEnv("DEEPSEEK_API_KEY"),hasLab=HasEnv("DEEPINFER_API_KEY")};}
         public Options Prepare(Options previous,bool listing=false,bool saving=false) {
             url=(url??"").Trim().TrimEnd('/');
             model=(model??"").Trim();
+            vision=(vision??"").Trim();
+            if(vision.Length>160)throw new ArgumentException("请检查图片模型名称。");
             token=(token??"").Trim();
             if(url.EndsWith("/chat/completions",StringComparison.Ordinal))url=url.Substring(0,url.Length-"/chat/completions".Length);
             Uri u;
@@ -55,6 +58,7 @@ namespace JuDu {
         public int dx {get;set;}
         public int dy {get;set;}
         public string op {get;set;}
+        public string shortcut {get;set;}
         public string text {get;set;}
         public string name {get;set;}
         public bool flag {get;set;}
@@ -122,7 +126,7 @@ namespace JuDu {
             string node=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"nodejs","node.exe");
             if(!File.Exists(node))throw new FileNotFoundException("便携版需要 Node.js 24.5 以上版本，也可以使用自带运行组件的安装包。");
 #endif
-            var input=Utf8.GetBytes(Json.Serialize(new {job,config=new {@base=config.url,config.model,config.env,config.json,config.schema,config.token}}));
+            var input=Utf8.GetBytes(Json.Serialize(new {job,config=new {@base=config.url,config.model,config.vision,config.env,config.json,config.schema,config.token}}));
             var start=new ProcessStartInfo(node,"--use-env-proxy --use-system-ca \""+worker+"\""){
                 WorkingDirectory=Path.GetDirectoryName(worker),UseShellExecute=false,CreateNoWindow=true,
                 RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,

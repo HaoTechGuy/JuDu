@@ -9,6 +9,7 @@ import {customSkill} from '../core/skills.mjs'
 import {allowedURL} from '../core/sources.mjs'
 import {readProfile,record,personalHints,termEntry,markTerm,usableWord,trimProfile} from './profile'
 import {profileDialog} from './profile-view'
+import {appendReading,pictureDialog} from './picture'
 import {$,esc,i,icons,btn,summary,answer,meaning,dock,lens,merged,records,quote,nameOf} from './view'
 import lucideNotice from '../node_modules/lucide/LICENSE?raw'
 import mermaidNotice from '../node_modules/@mermaid-js/mermaid-base/LICENSE?raw'
@@ -22,6 +23,7 @@ let serial=0,t,library,config,mode,panel,busy,saveTimer,toastTimer,folded=false,
 let panelStack=[],selection='',returnAction,customField=''
 let prefs,started=false,changing=false,settingsRevision=0
 let customSkills=[]
+let acquiring=false
 let profile
 const storage=new Library(call,()=>({t,library,labels,pin,customField}))
 const drawer=createDrawer(host,$('#layout'),$('#lens'),$('#reader'))
@@ -160,6 +162,9 @@ host.addEventListener('message',({data})=>{
     return
   }
   if(data.op==='collapse'){action({act:data.tray?'tray':'mini'}).catch(fail);return}
+  if(data.op==='snip-request'){acquireImage('snip').catch(fail);return}
+  if(data.op==='snip-error'){warn(data.error);return}
+  if(data.op==='picture'){previewImage(data.image);return}
   if(data.op==='capture'){
     if(!t||busy||changing||$('#modal').open||$('#chooser').open){toast('请先完成当前操作，再拾取文字。');return}
     offerCapture(data.text||t.input)
@@ -421,7 +426,7 @@ function dialog(title,html,confirm,task){
   el.showModal()
 }
 function readSettings(){
-  return {provider:$('#provider').value,url:$('#url').value.trim(),model:$('#model').value.trim(),token:$('#key').value.trim(),env:$('#env').checked,
+  return {provider:$('#provider').value,url:$('#url').value.trim(),model:$('#model').value.trim(),vision:$('#vision-id').value.trim(),token:$('#key').value.trim(),env:$('#env').checked,
     erase:$('#erase').checked,json:$('#format').value==='json',schema:$('#format').value==='schema'}
 }
 function syncSettings(){
@@ -466,6 +471,7 @@ function selectProvider(){
   const [url,model,format]=presets[provider]
   $('#url').value=same?config.url:url
   $('#model').value=same?config.model:model
+  $('#vision-id').value=same?config.vision||'':''
   $('#key').value=''
   $('#env').checked=same?config.env:provider==='deepseek'?config.hasEnv:provider==='deepinfer'&&config.hasLab
   $('#erase').checked=false
@@ -494,11 +500,14 @@ function settings(){
     <div class="line model-head"><label for="model">模型名称</label><span class="spacer"></span>${btn('models','获取模型列表','simple')}</div>
     <select id="models" aria-label="可用模型" hidden></select>
     <input id="model" required placeholder="也可以直接填写模型 ID" value="${esc(config.model)}">
+    <details id="picture-setting"><summary>图片模型（可选）</summary>
+      <label for="vision-id">支持读图的模型 ID</label><input id="vision-id" maxlength="160" placeholder="留空使用上面的模型">
+      <small>共用当前接口地址和密钥。只有在预览中点击「发送图片读图」才发送图片。本机取字无需配置。</small></details>
     <label for="format">输出格式</label>
     <select id="format"><option value="json">JSON 对象</option><option value="schema">JSON Schema（支持结构化输出的模型）</option><option value="text">依照提示词返回 JSON</option></select>
     <p>密钥与历史由当前 Windows 账户加密保存。测试连接只发送公开例句。</p>
     ${btn('test','测试连接','outline')}<span id="test-result"></span>
-    <details><summary>关于句读</summary><p>Windows 桌面阅读器 1.3.0 · Pi AI 1.10.0<br>本机资料目录 %LOCALAPPDATA%\\JuDuReader\\data</p>
+    <details><summary>关于句读</summary><p>Windows 桌面阅读器 1.4.0 · Pi AI 1.10.0<br>本机资料目录 %LOCALAPPDATA%\\JuDuReader\\data</p>
     <pre id="licenses"></pre></details>`,'保存模型设置',async()=>{
       config=await call('settings',{config:readSettings()})
       render()
@@ -535,18 +544,61 @@ function newTopic(){
     await switchTopic(next)
   })
 }
-function showKeys(pickup,toggle){
+function showKeys(pickup,toggle,snip){
   $('#keys').textContent=(pickup?'选中文字，按 Ctrl + Alt + '+prefs.pickup+'。应用无法提供选区时，可复制后点击「粘贴」。':'拾取快捷键已被占用，可在这里更改。')+
-    (toggle?'Ctrl + Alt + '+prefs.toggle+' 唤出或收起。':'窗口快捷键已被占用。')+'点击「解读」才会发送文字。'
+    (toggle?'Ctrl + Alt + '+prefs.toggle+' 唤出或收起。':'窗口快捷键已被占用。')+
+    (snip?'Ctrl + Alt + '+prefs.snip+' 截图。':prefs.snip?'截图快捷键被占用，请改键。':'')+'支持粘贴图片。'
+  $('#take-snip').title=snip?'截图 · Ctrl + Alt + '+prefs.snip:'截图，拖动选择区域'
 }
 function shortcuts(){
   const select=(key,title)=>'<label for="pref-'+key+'">'+title+'</label><select id="pref-'+key+'">'+
     [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(c=>'<option value="'+c+'" '+(prefs[key]===c?'selected':'')+'>Ctrl + Alt + '+c+'</option>').join('')+'</select>'
-  dialog('快捷键设置',select('pickup','拾取选中文字')+select('toggle','唤出或收起窗口')+
+  dialog('快捷键设置',select('pickup','拾取选中文字')+select('toggle','唤出或收起窗口')+select('snip','截图读图')+
     '<p>如果快捷键已被其他应用占用，程序会保留原有设置。</p>','保存设置',async()=>{
-      prefs=await call('shortcut',{name:$('#pref-pickup').value,text:$('#pref-toggle').value})
-      showKeys(true,true);toast('快捷键已生效。')
+      prefs=await call('shortcut',{name:$('#pref-pickup').value,text:$('#pref-toggle').value,shortcut:$('#pref-snip').value})
+      showKeys(true,true,!!prefs.snip);toast('快捷键已生效。')
     })
+  $('#pref-snip').append(new Option('关闭截图快捷键',''))
+  $('#pref-snip').value=prefs.snip
+}
+function previewImage(image){
+  if(!image)return
+  if(!started||changing||busy||$('#modal').open||$('#chooser').open){
+    call('drop-image',{name:image.id}).catch(fail)
+    toast('请先完成当前操作，再截图。')
+    return
+  }
+  closeSide()
+  const ready=config.hasKey||config.env||['localhost','127.0.0.1','[::1]'].includes(new URL(config.url).hostname)
+  pictureDialog({picture:image,asQuestion:mode==='read',model:config.vision||config.model,ready,call,dialog,fail,
+    apply:(text,intoQuestion)=>{
+      if(intoQuestion){
+        const d=draft(t)
+        d.text=appendReading(d.text,text,textInput.maxLength)
+        d.pos=d.text.length
+        textInput.value=d.text
+        sync();deferStore()
+        $('#modal').addEventListener('close',resume,{once:true})
+      }else{
+        showCapture(appendReading(t.input,text,source.maxLength))
+        $('#modal').addEventListener('close',()=>source.focus(),{once:true})
+      }
+    }})
+}
+async function acquireImage(op){
+  if(!started||acquiring||busy||changing||$('#modal').open||$('#chooser').open)return
+  more(false)
+  warn('')
+  acquiring=true
+  try{
+    const value=op==='snip'?await call('snip'):await call('paste',{flag:op==='paste-image'})
+    if(typeof value==='string'){
+      if(!value.trim())throw Error('剪贴板中没有文字。')
+      if(value.length>6000)throw Error('文字超过 6000 字，请缩短选区。')
+      return offerCapture(value)
+    }
+    previewImage(value)
+  }finally{acquiring=false}
 }
 async function action(d){
   const act=d.act
@@ -638,12 +690,7 @@ async function action(d){
     }
     case 'pickup':return showCapture(t.input)
     case 'cancel-pick':return read(active())
-    case 'paste': {
-      const text=await call('paste')
-      if(!text.trim())throw Error('剪贴板中没有文字。')
-      if(text.length>6000)throw Error('文字超过 6000 字，请缩短选区。')
-      return offerCapture(text)
-    }
+    case 'paste':case 'snip':return acquireImage(act)
     case 'clear':return showCapture('')
     case 'explain':return request('capture',t.input)
     case 'suggest': {
@@ -744,6 +791,12 @@ async function action(d){
 document.addEventListener('pointerdown',e=>{
   if(!$('#more-menu').hidden&&!e.target.closest('#more,#more-menu'))more(false)
 })
+document.addEventListener('paste',e=>{
+  if($('#modal').open||$('#chooser').open||!e.clipboardData)return
+  if(![...e.clipboardData.items].some(item=>item.kind==='file'&&item.type.startsWith('image/')))return
+  e.preventDefault()
+  acquireImage('paste-image').catch(fail)
+})
 document.addEventListener('focusin',e=>{
   if(!$('#more-menu').hidden&&!e.target.closest('#more,#more-menu'))more(false)
 })
@@ -785,7 +838,7 @@ document.addEventListener('input',e=>{
     if(!input.value)$('#model').focus()
     $('#test-result').textContent=''
   }else if(['url','model','key','env','format','erase'].includes(input.id)){
-    if(input.id==='url')$('#key').value=''
+    if(input.id==='url'){$('#key').value='';$('#vision-id').value=''}
     if(['url','key','env'].includes(input.id))$('#models').hidden=true
     $('#test-result').textContent=''
     syncSettings()
@@ -853,7 +906,7 @@ async function start(){
   mode=openMode(t)
   folded=!!t.view?.folded
   customSkills=JSON.parse(initial.skills||'[]').map(v=>customSkill(v.id,v.name,v.instruction))
-  showKeys(initial.pickup,initial.toggle)
+  showKeys(initial.pickup,initial.toggle,initial.snip)
   await call('pin',{flag:pin})
   if(!initial.workspace&&initial.state)await storage.save(true)
   render()

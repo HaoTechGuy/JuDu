@@ -11,6 +11,7 @@ namespace JuDu {
         static string root,dir;
         static bool migration,badge,switching,drawer,review,offline,online,maximize,readingTools,lookup,sizing,interaction,appearance,profile;
         static int result=1;
+        static bool pictureTest,regionTest,imageDraft;
         [STAThread]
         static int Main(string[] args){
             Console.OutputEncoding=new System.Text.UTF8Encoding(false);
@@ -30,7 +31,10 @@ namespace JuDu {
             interaction=args.Length==2&&args[0]=="--interaction";
             appearance=args.Length==2&&args[0]=="--appearance";
             profile=args.Length==2&&args[0]=="--profile";
-            if(interaction||appearance||profile){
+            pictureTest=args.Length==1&&args[0]=="--picture";
+            regionTest=args.Length==1&&args[0]=="--region";
+            imageDraft=args.Length==2&&args[0]=="--image-draft";
+            if(interaction||appearance||profile||imageDraft){
                 var folder=Path.Combine(root,"data","v2");
                 Directory.CreateDirectory(folder);
                 File.Copy(args[1],Path.Combine(folder,"workspace.dat"));
@@ -65,7 +69,8 @@ namespace JuDu {
         static int Run(){
             CoreWebView2Environment.SetLoaderDllFolderPath(dir);
             using(var settings=new Service(root,dir)){
-                settings.Save("preferences",Service.Json.Serialize(new Preferences{pickup="U",toggle="I"}));
+                settings.Save("preferences",Service.Json.Serialize(new Preferences{pickup="U",toggle="I",snip="O"}));
+                if(pictureTest)settings.Configure(new Options{provider="custom",url="http://127.0.0.1:18274/v1",model="judu-vision",vision="judu-vision",env=false,schema=true});
                 if(offline)settings.Configure(new Options{provider="custom",url="http://127.0.0.1:0/v1",model="qwen-local",env=false});
                 if(readingTools||interaction||profile)settings.Configure(new Options{provider="custom",url="http://127.0.0.1:18273/v1",model="qwen-local",env=false,schema=true});
             }
@@ -79,6 +84,9 @@ namespace JuDu {
                 win.Shown+=async(s,e)=>{
                     try {
                         if(maximize)await CheckMaximized(win);
+                        else if(pictureTest)await CheckPicture(win);
+                        else if(imageDraft)await CheckImageDraft(win);
+                        else if(regionTest)await CheckRegion(win);
                         else if(appearance)await CheckAppearance(win);
                         else if(profile)await CheckProfile(win);
                         else if(sizing)await CheckSizing(win);

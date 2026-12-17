@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="./tools.css">
 <link rel="stylesheet" href="./reader.css">
 <link rel="stylesheet" href="./profile.css">
+<link rel="stylesheet" href="./picture.css">
 </head>
 <body>
 <main id="layout" data-state="shut">
@@ -42,6 +43,7 @@
         <textarea id="source" placeholder="输入或粘贴一句话，也可以是一整段…" maxlength="6000" aria-label="原文"></textarea>
         <div class="line">
           <button data-act="paste" class="simple"><i data-lucide="clipboard-paste"></i>粘贴</button>
+          <button data-act="snip" id="take-snip" class="simple"><i data-lucide="scan"></i>截图</button>
           <button data-act="sources" class="simple" id="capture-sources"></button>
           <button data-act="clear" class="plain">清空</button>
           <small id="length"></small><span class="spacer"></span>
@@ -74,6 +76,7 @@
         </div>
         <div id="more-menu" hidden>
           <div id="suggestions"></div>
+          <button type="button" data-act="snip"><i data-lucide="scan"></i>截图读图</button>
           <button type="button" data-act="refs"><i data-lucide="link-2"></i>引用回答</button>
           <button type="button" data-act="sources" id="ask-sources"></button>
           <button type="button" data-act="export"><i data-lucide="book-marked"></i>导出主题</button>

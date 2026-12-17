@@ -48,6 +48,14 @@ if(Test-Path -LiteralPath .\obj\assets.zip){Remove-Item -LiteralPath .\obj\asset
 [System.IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path $pack).Path,(Join-Path $PSScriptRoot 'obj\assets.zip'))
 $refs='System.Web.Extensions','System.Security','System.Drawing','System.Windows.Forms','System.IO.Compression','System.IO.Compression.FileSystem' | ForEach-Object {"/r:$framework\$_.dll"}
 $refs+="/r:$framework\System.Net.Http.dll"
+$contracts='obj\contracts.zip'
+if(!(Test-Path -LiteralPath $contracts)){
+    Invoke-WebRequest -Uri 'https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.contracts/10.0.19041.2/microsoft.windows.sdk.contracts.10.0.19041.2.nupkg' -OutFile $contracts
+}
+if((Get-FileHash -LiteralPath $contracts).Hash -ne '379B663EA3EBAA7DF78B2B2666190BBBABE5E11B221428C503C49C09310C7F78'){throw 'Windows SDK Contracts 校验失败'}
+if(!(Test-Path -LiteralPath .\obj\contracts)){Expand-Archive -LiteralPath $contracts -DestinationPath .\obj\contracts}
+$refs+='System.Runtime','System.Runtime.WindowsRuntime','System.Runtime.InteropServices.WindowsRuntime','System.Collections' | ForEach-Object {"/r:$framework\$_.dll"}
+$refs+='Windows','Windows.Foundation.FoundationContract','Windows.Foundation.UniversalApiContract' | ForEach-Object {"/r:obj\contracts\ref\netstandard2.0\$_.winmd"}
 $refs+='/link:obj\uia\lib\net45\Interop.UIAutomationClient.dll'
 $refs+=$libs | ForEach-Object {"/r:$pack\$_"}
 $parameters=@('/nologo','/codepage:65001','/optimize+','/platform:x64','/win32manifest:native\app.manifest','/win32icon:obj\reader.ico','/resource:obj\assets.zip,assets.zip')+$refs
