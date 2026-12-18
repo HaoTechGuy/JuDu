@@ -11,13 +11,19 @@ namespace JuDu {
         static string root,dir;
         static bool migration,badge,switching,drawer,review,offline,online,maximize,readingTools,lookup,sizing,interaction,appearance,profile;
         static int result=1;
-        static bool pictureTest,regionTest,imageDraft;
+        static bool pictureTest,regionTest,imageDraft,localOnly;
         [STAThread]
         static int Main(string[] args){
             Console.OutputEncoding=new System.Text.UTF8Encoding(false);
             if(args.Length>0 && args[0]=="editor")return Editor();
+            if(args.Length==1&&args[0]=="editor-selection")return SelectionEditor();
+            if(args.Length==1&&args[0]=="--selection")return CheckSelections();
             root=Path.GetFullPath(Path.Combine("obj","desktop-"+Guid.NewGuid().ToString("N")));
             dir=Boot.Extract(root);
+            if(args.Length==1&&args[0]=="--accuracy"){
+                CheckAccuracy().GetAwaiter().GetResult();
+                return 0;
+            }
             migration=args.Length==2&&args[0]=="--migrate";
             badge=args.Length==1&&args[0]=="--badge";
             switching=args.Length==1&&args[0]=="--switch";
@@ -32,6 +38,7 @@ namespace JuDu {
             appearance=args.Length==2&&args[0]=="--appearance";
             profile=args.Length==2&&args[0]=="--profile";
             pictureTest=args.Length==1&&args[0]=="--picture";
+            localOnly=args.Length==1&&args[0]=="--local-ocr";
             regionTest=args.Length==1&&args[0]=="--region";
             imageDraft=args.Length==2&&args[0]=="--image-draft";
             if(interaction||appearance||profile||imageDraft){
@@ -84,7 +91,7 @@ namespace JuDu {
                 win.Shown+=async(s,e)=>{
                     try {
                         if(maximize)await CheckMaximized(win);
-                        else if(pictureTest)await CheckPicture(win);
+                        else if(pictureTest||localOnly)await CheckPicture(win);
                         else if(imageDraft)await CheckImageDraft(win);
                         else if(regionTest)await CheckRegion(win);
                         else if(appearance)await CheckAppearance(win);

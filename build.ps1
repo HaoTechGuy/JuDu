@@ -46,6 +46,7 @@ foreach($lib in $libs){Copy-Item -LiteralPath "$sdk\lib\net462\$lib" -Destinatio
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 if(Test-Path -LiteralPath .\obj\assets.zip){Remove-Item -LiteralPath .\obj\assets.zip}
 [System.IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path $pack).Path,(Join-Path $PSScriptRoot 'obj\assets.zip'))
+if(!$NativeOnly -or !(Test-Path -LiteralPath .\obj\ocr.zip)){& .\core\package-ocr.ps1}
 $refs='System.Web.Extensions','System.Security','System.Drawing','System.Windows.Forms','System.IO.Compression','System.IO.Compression.FileSystem' | ForEach-Object {"/r:$framework\$_.dll"}
 $refs+="/r:$framework\System.Net.Http.dll"
 $contracts='obj\contracts.zip'
@@ -59,6 +60,7 @@ $refs+='Windows','Windows.Foundation.FoundationContract','Windows.Foundation.Uni
 $refs+='/link:obj\uia\lib\net45\Interop.UIAutomationClient.dll'
 $refs+=$libs | ForEach-Object {"/r:$pack\$_"}
 $parameters=@('/nologo','/codepage:65001','/optimize+','/platform:x64','/win32manifest:native\app.manifest','/win32icon:obj\reader.ico','/resource:obj\assets.zip,assets.zip')+$refs
+$parameters+='/resource:obj\ocr.zip,ocr.zip'
 & "$framework\csc.exe" $parameters /target:winexe /out:bin\句读.exe .\native\*.cs
 if($LASTEXITCODE){throw 'Windows 应用编译失败'}
 & "$framework\csc.exe" $parameters /define:INCLUDED_NODE /target:winexe /out:bin\JuDu.exe .\native\*.cs

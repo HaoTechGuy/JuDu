@@ -15,24 +15,34 @@ namespace JuDu {
         public string data {get;private set;}
         public int width {get;private set;}
         public int height {get;private set;}
+        internal byte[] OriginalPixels {get;private set;}
         const int MaxBytes=8*1024*1024,MaxEdge=2560;
 
         public static ReadingImage Encode(Image original){
             if(original==null)throw new ArgumentException("无法读取图片，请复制图片后重试。");
             if((long)original.Width*original.Height>64000000)throw new ArgumentException("图片尺寸过大，请截取需要的部分。");
-            var factor=Math.Min(1.0,MaxEdge/(double)Math.Max(original.Width,original.Height));
+            double edge=Math.Max(original.Width,original.Height);
+            var factor=Math.Min(1.0,MaxEdge/edge);
             int w=Math.Max(1,(int)Math.Round(factor*original.Width));
             int h=Math.Max(1,(int)Math.Round(factor*original.Height));
+            var preview=Render(original,w,h);
+            if(preview.Length>MaxBytes)throw new ArgumentException("图片超过 8 MiB，请重新截取较小的区域。");
+            // 识别使用独立的高分辨率输入，较小的预览图仅用于显示和手动读图。
+            double scale=Math.Min(1.0,Math.Min(8192/edge,Math.Sqrt(12500000.0/((long)original.Width*original.Height))));
+            var pixels=factor==scale?preview:Render(original,Math.Max(1,(int)(original.Width*scale)),Math.Max(1,(int)(original.Height*scale)));
+            return new ReadingImage{id=Guid.NewGuid().ToString("N"),width=w,height=h,data=Convert.ToBase64String(preview),OriginalPixels=pixels};
+        }
+        static byte[] Render(Image original,int w,int h){
             using(var bitmap=new Bitmap(w,h,PixelFormat.Format24bppRgb))
             using(var stream=new MemoryStream()){
                 using(var g=Graphics.FromImage(bitmap)){
                     g.Clear(Color.White);
                     g.InterpolationMode=InterpolationMode.HighQualityBicubic;
-                    g.DrawImage(original,new Rectangle(0,0,w,h),0,0,original.Width,original.Height,GraphicsUnit.Pixel);
+                    if(w==original.Width&&h==original.Height)g.DrawImageUnscaled(original,0,0);
+                    else g.DrawImage(original,new Rectangle(0,0,w,h),0,0,original.Width,original.Height,GraphicsUnit.Pixel);
                 }
                 bitmap.Save(stream,ImageFormat.Png);
-                if(stream.Length>MaxBytes)throw new ArgumentException("图片超过 8 MiB，请重新截取较小的区域。");
-                return new ReadingImage{id=Guid.NewGuid().ToString("N"),width=w,height=h,data=Convert.ToBase64String(stream.GetBuffer(),0,(int)stream.Length)};
+                return stream.ToArray();
             }
         }
 

@@ -74,15 +74,17 @@ namespace JuDu {
         public static readonly JavaScriptSerializer Json=new JavaScriptSerializer {MaxJsonLength=64000000,RecursionLimit=128};
         private static readonly UTF8Encoding Utf8=new UTF8Encoding(false);
         readonly string data, worker;
+        readonly Lazy<Task<string>> recognition;
         public Options Config;
         public readonly Vault Storage;
         Process running;
-        bool canceled;
+        bool canceled,preparing;
         public Service(string root,string dir){
             data=Path.Combine(root,"data");
             Directory.CreateDirectory(data);
             Storage=new Vault(root);
             worker=Path.Combine(dir,"reader.mjs");
+            recognition=new Lazy<Task<string>>(()=>Task.Run(()=>Path.Combine(Boot.ExtractFiles(root,"ocr.zip","ocr"),"ocr.cjs")));
             var saved=Read("settings-v2")??Read("settings");
             Config=saved==null?new Options():Json.Deserialize<Options>(saved);
         }
@@ -104,7 +106,7 @@ namespace JuDu {
         public void Cancel(){
             if(running!=null&&!running.HasExited){canceled=true;running.Kill();}
         }
-        public bool Busy {get{return running!=null;}}
+        public bool Busy {get{return running!=null||preparing;}}
         public event Action<object> Progress;
         async Task<Reply> ReadOutput(StreamReader output){
             Reply result=null;
@@ -117,7 +119,21 @@ namespace JuDu {
             }
             return result;
         }
-        public async Task<object> Ask(object job,Options config) {
+        public Task<object> Ask(object job,Options config) {
+            var input=Utf8.GetBytes(Json.Serialize(new {job,config=new {@base=config.url,config.model,config.vision,config.env,config.json,config.schema,config.token}}));
+            return Execute(worker,input,config);
+        }
+        public async Task<object> Recognize(ReadingImage image){
+            if(Busy)throw new InvalidOperationException("请等待当前请求结束。");
+            preparing=true;
+            canceled=false;
+            string script;
+            try{script=await recognition.Value;}
+            finally{preparing=false;}
+            if(canceled)throw new OperationCanceledException("已取消本机识别。");
+            return await Execute(script,image.OriginalPixels,null);
+        }
+        async Task<object> Execute(string script,byte[] input,Options config) {
             if(Busy)throw new InvalidOperationException("请等待当前请求结束。");
 #if INCLUDED_NODE
             string node=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"engine","node.exe");
@@ -126,18 +142,20 @@ namespace JuDu {
             string node=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"nodejs","node.exe");
             if(!File.Exists(node))throw new FileNotFoundException("便携版需要 Node.js 24.5 以上版本，也可以使用自带运行组件的安装包。");
 #endif
-            var input=Utf8.GetBytes(Json.Serialize(new {job,config=new {@base=config.url,config.model,config.vision,config.env,config.json,config.schema,config.token}}));
-            var start=new ProcessStartInfo(node,"--use-env-proxy --use-system-ca \""+worker+"\""){
-                WorkingDirectory=Path.GetDirectoryName(worker),UseShellExecute=false,CreateNoWindow=true,
+            bool ocr=config==null;
+            var start=new ProcessStartInfo(node,(ocr?"":"--use-env-proxy --use-system-ca ")+"\""+script+"\""){
+                WorkingDirectory=Path.GetDirectoryName(script),UseShellExecute=false,CreateNoWindow=true,
                 RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,
                 StandardOutputEncoding=Utf8,StandardErrorEncoding=Utf8
             };
             start.EnvironmentVariables.Clear();
-            foreach(string key in new[]{"SYSTEMROOT","WINDIR","TEMP","TMP","LOCALAPPDATA","USERPROFILE","HTTPS_PROXY","HTTP_PROXY","NO_PROXY","NODE_EXTRA_CA_CERTS"}){
+            var allowed=ocr?new[]{"SYSTEMROOT","WINDIR","TEMP","TMP"}:
+                new[]{"SYSTEMROOT","WINDIR","TEMP","TMP","LOCALAPPDATA","USERPROFILE","HTTPS_PROXY","HTTP_PROXY","NO_PROXY","NODE_EXTRA_CA_CERTS"};
+            foreach(string key in allowed){
                 var val=Environment.GetEnvironmentVariable(key);
                 if(!String.IsNullOrEmpty(val))start.EnvironmentVariables[key]=val;
             }
-            if(config.env) {
+            if(!ocr&&config.env) {
                 var name=config.url==Options.Lab?"DEEPINFER_API_KEY":"DEEPSEEK_API_KEY";
                 start.EnvironmentVariables[name]=Environment.GetEnvironmentVariable(name);
             }
@@ -149,14 +167,16 @@ namespace JuDu {
                     var errors=process.StandardError.ReadToEndAsync();
                     await process.StandardInput.BaseStream.WriteAsync(input,0,input.Length);
                     process.StandardInput.BaseStream.Close();
-                    if(await Task.WhenAny(output,Task.Delay(135000))!=output) {
+                    if(await Task.WhenAny(output,Task.Delay(ocr?45000:135000))!=output) {
                         Cancel();
+                        if(ocr)throw new TimeoutException("本机识别超时，请缩小截图范围。");
                         throw new TimeoutException("等待模型超过 135 秒，已停止本次请求。原文和问题已保留。");
                     }
                     var reply=await output;
                     await errors;
                     await Task.Run(()=>process.WaitForExit());
                     if(canceled)throw new OperationCanceledException("已停止本次请求。");
+                    if(ocr&&(reply==null||process.ExitCode!=0))throw new InvalidOperationException("增强取字失败，请检查安装是否完整，或选择 Windows 取字。");
                     if(reply==null)throw new InvalidOperationException("Pi 未返回内容，请检查运行环境。");
                     if(!String.IsNullOrEmpty(reply.error))throw new InvalidOperationException(reply.error);
                     return reply.value;

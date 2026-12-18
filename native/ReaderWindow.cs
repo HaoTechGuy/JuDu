@@ -3,7 +3,6 @@ using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
-using Interop.UIAutomationClient;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
@@ -407,11 +406,12 @@ namespace JuDu {
                     case "exit":FlushOnClose=false;Close();return;
                     case "paste":value=PasteMaterial(Clipboard.GetDataObject(),r.flag);break;
                     case "snip":value=picture=await SelectArea();break;
-                    case "ocr":
+                    case "ocr":value=await ReadPicture(r.name,null,true);break;
+                    case "system-ocr":
                         string encoded=CurrentPicture(r.name).data;
                         value=await Task.Run(()=>ReadingImage.ReadText(encoded));
                         break;
-                    case "vision":value=await ReadPicture(r.name,r.text);break;
+                    case "vision":value=await ReadPicture(r.name,r.text,false);break;
                     case "drop-image":ReleasePicture(r.name);break;
                     case "copy":Clipboard.SetText(r.text);break;
                     default:throw new InvalidOperationException("未知操作。");
@@ -421,36 +421,23 @@ namespace JuDu {
                 Send(new {id=r.id,error=err.GetBaseException().Message});
             }
         }
-        internal static string Selection(IntPtr handle){
-            IUIAutomation automation=new CUIAutomation8();
-            var element=handle==IntPtr.Zero?automation.GetFocusedElement():automation.ElementFromHandle(handle);
-            if(element==null||element.CurrentIsPassword!=0)return "";
-            const int TextPatternId=10014;
-            var pattern=element.GetCurrentPattern(TextPatternId) as IUIAutomationTextPattern;
-            if(pattern==null)return "";
-            var ranges=pattern.GetSelection();
-            var text=new System.Text.StringBuilder();
-            for(int index=0; index<ranges.Length; index++) {
-                if(text.Length>0)text.AppendLine();
-                text.Append(ranges.GetElement(index).GetText(6001));
-                if(text.Length>6000)break;
-            }
-            return text.ToString().Trim();
-        }
+        int pickupTicket;
         async void Pickup(){
             if(!loaded&&!mini)return;
+            int ticket=++pickupTicket;
             var app=GetForegroundWindow();
-            if(app==Handle&&!mini){Send(new {op="capture",text=""});return;}
-            var read=Task.Run(()=>Selection(IntPtr.Zero));
+            if(app==Handle&&!mini){Send(new {op="capture",inside=true});return;}
+            if(app==IntPtr.Zero)return;
+            var read=Task.Run(()=>Selection(IntPtr.Zero,app));
             string result="";
             string error=null;
             try{
                 if(await Task.WhenAny(read,Task.Delay(2000))!=read)throw new TimeoutException("读取选区超时。");
                 result=await read;
                 if(result.Length>6000)throw new InvalidOperationException("选区超过 6000 字，请选择较短的内容。");
-                if(result.Length==0)throw new InvalidOperationException("当前应用没有提供选中文字。请复制文字，点击「粘贴」。");
+                if(String.IsNullOrWhiteSpace(result))throw new InvalidOperationException("没有读取到选区，请复制后粘贴，或使用截图取字。");
             }catch(Exception ex){error=ex.GetBaseException().Message;result="";}
-            if(exiting||GetForegroundWindow()!=app)return;
+            if(exiting||ticket!=pickupTicket||GetForegroundWindow()!=app)return;
             var payload=new {op="capture",text=result,error};
             if(mini||!painted)queuedPickup=payload;
             else Send(payload);

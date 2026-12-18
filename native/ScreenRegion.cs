@@ -175,11 +175,12 @@ namespace JuDu {
             if(!clipboard.GetDataPresent(DataFormats.Bitmap))throw new InvalidOperationException("请先复制文字或图片。");
             using(var image=clipboard.GetData(DataFormats.Bitmap) as Image)return picture=ReadingImage.Encode(image);
         }
-        async Task<object> ReadPicture(string id,string question){
+        async Task<object> ReadPicture(string id,string question,bool local){
             var image=CurrentPicture(id);
             if(visionJob!=null||service.Busy)throw new InvalidOperationException("请等待当前请求结束。");
             visionJob=id;
             try{
+                if(local)return await service.Recognize(image);
                 return await service.Ask(new{kind="vision",data=image.data,question},service.Config);
             }finally{visionJob=null;}
         }

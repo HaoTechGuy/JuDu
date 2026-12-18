@@ -9,11 +9,14 @@
 #snip-preview.enlarged{cursor:zoom-out;overflow:auto;max-height:50vh}
 #snip-preview.enlarged img{height:auto;width:auto;max-width:none}
 #snip-preview.enlarged small{position:sticky;left:0;bottom:0}
-#image-actions{margin:10px 0 5px;gap:4px}
+#image-actions{margin:10px 0 5px;gap:4px;flex-wrap:wrap}
 #image-actions button{font-size:13px;padding:6px 9px;min-height:34px}
 #image-tool [aria-pressed=true]:not(#snip-preview){color:var(--pine);background:var(--chosen)}
 #image-privacy{display:block;margin-bottom:9px}
 #image-state{color:var(--green);font-size:13px;margin:9px 0 4px}
+#review-lines:not(:empty){display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:4px 0 7px;font-size:12px;color:var(--gold)}
+#review-lines button{padding:3px 6px;color:var(--gold);background:var(--amber)}
+#image-actions button:disabled[aria-pressed=true]{opacity:1}
 #image-tool .image-target{font-size:13px;margin:7px 0}
 #image-tool .image-target button{font-size:13px}
 #image-tool textarea:read-only{opacity:.76}

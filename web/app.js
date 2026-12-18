@@ -167,8 +167,14 @@ host.addEventListener('message',({data})=>{
   if(data.op==='picture'){previewImage(data.image);return}
   if(data.op==='capture'){
     if(!t||busy||changing||$('#modal').open||$('#chooser').open){toast('请先完成当前操作，再拾取文字。');return}
-    offerCapture(data.text||t.input)
-    if(data.error)warn(data.error)
+    const el=document.activeElement
+    const value=data.inside?(el===source||el===textInput?el.value.slice(el.selectionStart,el.selectionEnd):getSelection().toString()):data.text
+    if(data.error||!value?.trim()){
+      warn((data.error||'请先选中文字。')+(t.input?' 原有输入已保留。':''))
+      return
+    }
+    if(value.length>6000){warn('选区超过 6000 字，请选择较短的内容。');return}
+    offerCapture(value)
     return
   }
   const c=callbacks.get(data.id)
@@ -373,7 +379,7 @@ async function request(kind,value){
   closeSide()
   warn('')
   const ref=kind==='ask'?draft(t).ref:null
-  const job=prepare(t,kind,value.trim(),ref,customSkills)
+  const job=prepare(t,kind,kind==='capture'?value:value.trim(),ref,customSkills)
   job.reader=personalHints(profile,job)
   position.remember()
   position.page=null
@@ -507,7 +513,7 @@ function settings(){
     <select id="format"><option value="json">JSON 对象</option><option value="schema">JSON Schema（支持结构化输出的模型）</option><option value="text">依照提示词返回 JSON</option></select>
     <p>密钥与历史由当前 Windows 账户加密保存。测试连接只发送公开例句。</p>
     ${btn('test','测试连接','outline')}<span id="test-result"></span>
-    <details><summary>关于句读</summary><p>Windows 桌面阅读器 1.4.0 · Pi AI 1.10.0<br>本机资料目录 %LOCALAPPDATA%\\JuDuReader\\data</p>
+    <details><summary>关于句读</summary><p>Windows 桌面阅读器 1.5.0 · Pi AI 1.10.0<br>本机资料目录 %LOCALAPPDATA%\\JuDuReader\\data</p>
     <pre id="licenses"></pre></details>`,'保存模型设置',async()=>{
       config=await call('settings',{config:readSettings()})
       render()

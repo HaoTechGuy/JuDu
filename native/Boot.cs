@@ -11,16 +11,16 @@ using Microsoft.Web.WebView2.Core;
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: AssemblyTitle("句读")]
 [assembly: AssemblyProduct("句读桌面阅读器")]
-[assembly: AssemblyVersion("1.4.0.0")]
-[assembly: AssemblyFileVersion("1.4.0.0")]
-[assembly: AssemblyInformationalVersion("1.4.0")]
+[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyFileVersion("1.5.0.0")]
+[assembly: AssemblyInformationalVersion("1.5.0")]
 namespace JuDu {
     internal static class Boot {
-        public static string Extract(string root) {
-            using(var s=Assembly.GetExecutingAssembly().GetManifestResourceStream("assets.zip"))
+        internal static string ExtractFiles(string root,string archive,string folder) {
+            using(var s=Assembly.GetExecutingAssembly().GetManifestResourceStream(archive))
             using(var hash=SHA256.Create()) {
                 string id=BitConverter.ToString(hash.ComputeHash(s)).Replace("-","").Substring(0,20);
-                string dir=Path.Combine(root,"runtime",id);
+                string dir=Path.Combine(root,folder,id);
                 Directory.CreateDirectory(dir);
                 s.Position=0;
                 using(var zip=new ZipArchive(s,ZipArchiveMode.Read)) {
@@ -38,13 +38,17 @@ namespace JuDu {
                         entry.ExtractToFile(path,true);
                     }
                 }
-                AppDomain.CurrentDomain.AssemblyResolve+=(sender,e)=>{
-                    string name=new AssemblyName(e.Name).Name;
-                    if(name!="Microsoft.Web.WebView2.Core" && name!="Microsoft.Web.WebView2.WinForms")return null;
-                    return Assembly.LoadFrom(Path.Combine(dir,name+".dll"));
-                };
                 return dir;
             }
+        }
+        public static string Extract(string root){
+            string dir=ExtractFiles(root,"assets.zip","runtime");
+            AppDomain.CurrentDomain.AssemblyResolve+=(sender,e)=>{
+                string name=new AssemblyName(e.Name).Name;
+                if(name!="Microsoft.Web.WebView2.Core" && name!="Microsoft.Web.WebView2.WinForms")return null;
+                return Assembly.LoadFrom(Path.Combine(dir,name+".dll"));
+            };
+            return dir;
         }
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static void Run(string root,string dir,EventWaitHandle wake) {
