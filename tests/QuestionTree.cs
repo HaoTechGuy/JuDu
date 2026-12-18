@@ -30,12 +30,25 @@ namespace JuDu {
             var result=await Js(w,"const g=q('#graph'),b=g.getBoundingClientRect(),l=q('#lens').getBoundingClientRect(),nodes=[...g.querySelectorAll('.node')];"+
                 "const inBox=(el,r)=>{const a=el.getBoundingClientRect();return a.width>0&&a.height>0&&a.left>=r.left-1&&a.right<=r.right+1&&a.top>=r.top-1&&a.bottom<=r.bottom+1};"+
                 "const controls=[...document.querySelectorAll('.tree-zoom button,.tree-zoom input,.tree-actions button,#lens header button,.graphbar button')];"+
-                "return {width:b.width,height:b.height,zoom:g.dataset.zoom,total:nodes.length,fit:nodes.every(n=>inBox(n,b)),controls:controls.every(el=>inBox(el,l)),path:g.querySelectorAll('.active-edge').length,overflow:q('#lens').scrollWidth-q('#lens').clientWidth};");
+                "return {width:b.width,height:b.height,zoom:g.dataset.zoom,total:nodes.length,fit:nodes.every(n=>inBox(n,b)),controls:controls.filter(el=>el.offsetHeight).every(el=>inBox(el,l)),path:g.querySelectorAll('.active-edge').length,overflow:q('#lens').scrollWidth-q('#lens').clientWidth};");
             Console.WriteLine(result);
             await Wait(w,"q('#graph').clientHeight>85&&q('#graph .active-edge')&&q('.tree-info strong')&&q('#bar').scrollWidth<=q('#bar').clientWidth+1",3);
             var metrics=Service.Json.Deserialize<Dictionary<string,object>>(result);
             if(!(bool)metrics["fit"]||!(bool)metrics["controls"]||(int)metrics["overflow"]>1)
                 throw new Exception("追问树或操作按钮超出范围");
+        }
+        static async Task CheckLinkedPane(ReaderWindow w,string id){
+            await TreeGesture(w,"#graph .node.id"+id);
+            await Wait(w,"q('#branch-pane')?.dataset.node==='"+id+"'&&q('.branch-article').clientHeight>90&&q('.linked-ideas button').offsetWidth>0");
+            var visible=await Js(w,"const panel=q('#branch-pane'),body=q('.branch-article').getBoundingClientRect();"+
+                "const actions=[...panel.querySelectorAll('.branch-header button,footer button')];"+
+                "return actions.length===4&&actions.every(button=>{const r=button.getBoundingClientRect();"+
+                "return r.top>=0&&r.bottom<=innerHeight+1&&(r.bottom<=body.top+1||r.top>=body.bottom-1)&&"+
+                "button.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))})&&"+
+                "panel.scrollWidth<=panel.clientWidth+1&&q('#reader').scrollWidth<=q('#reader').clientWidth+1;");
+            if(visible!="true")throw new Exception("联动阅读区的操作按钮与正文重叠或超出边界");
+            await TreeGesture(w,"#branch-pane [data-act=return-current]");
+            await Wait(w,"q('#branch-pane').hidden&&q('#draft').value.includes('保留这条问题')");
         }
         static async Task CheckQuestionTree(ReaderWindow w){
             await Until(()=>Task.FromResult(w.Ready&&w.FlushOnClose),25,"打开多分支记录");
@@ -55,27 +68,40 @@ namespace JuDu {
             var current=Service.Json.Deserialize<string>(await Js(w,"return q('#graph .node.hot').dataset.jump;"));
             var before=await Js(w,"return q('#answer h2').textContent;");
             await EnterText(w,"#draft","保留这条问题");
+            var originalScroll=await Js(w,"const box=q('#answer');box.scrollTop=135;return Math.round(box.scrollTop);");
             await TreeGesture(w,"#graph .node.id"+first);
             await Wait(w,"q('.node.inspected').dataset.jump==='"+first+"'&&q('#draft').value==='保留这条问题'&&q('#answer h2').textContent==="+before);
+            await Wait(w,"q('#branch-pane').dataset.node==='"+first+"'&&q('#branch-pane .prose').offsetHeight>0&&q('#branch-pane h2').textContent!=="+before+"&&!q('#dock').offsetHeight");
+            await Click(w,"#branch-pane [data-act=read-original]");
+            await Wait(w,"q('#branch-pane .branch-article .quote')?.offsetWidth>0&&q('#branch-pane').dataset.node===q('#graph .inspected').dataset.jump");
+            await Click(w,"#branch-pane .branch-article .word");
+            await Wait(w,"q('#branch-definition').offsetHeight>0&&q('#draft').value==='保留这条问题'");
+            await ReaderKey(w,"Escape","Escape",27);
+            await Wait(w,"q('#branch-definition').hidden&&!q('#branch-pane').hidden");
+            await Click(w,"#branch-pane [data-act=return-current]");
+            await Wait(w,"q('#branch-pane').hidden&&q('.node.hot.inspected')&&q('#draft').value==='保留这条问题'&&Math.abs(q('#answer').scrollTop-"+originalScroll+")<=1");
+            await Click(w,"#synthesis [data-id=\""+first+"\"]");
+            await Wait(w,"q('#branch-pane').dataset.node==='"+first+"'&&q('#graph .inspected').dataset.jump==='"+first+"'");
+            Console.WriteLine("树和正文双向定位、回看时查词、保留草稿和原滚动位置通过");
             await Click(w,"#lens [data-act=focus]");
             await Wait(w,"q('#graph[data-ready=true] .inspected')?.dataset.jump==='"+first+"'&&!q('#graph .node.id"+current+"')");
             await Click(w,"[data-map=locate]");
             await Wait(w,"q('#graph[data-ready=true] .node.hot.inspected')?.dataset.jump==='"+current+"'");
             await TreeGesture(w,"#graph .node.id"+first);
-            await Click(w,".tree-info [data-act=tree-compare]");
+            await Click(w,"#branch-pane [data-act=tree-compare]");
             await Wait(w,"q('.refpill')&&q('#draft').value.startsWith('保留这条问题')&&q('#draft').value.includes('对比')&&q('#activity').hidden");
             var combined=await Js(w,"return q('#draft').value;");
             await TreeGesture(w,"#graph .node.id"+first);
+            await Click(w,"#lens [data-act=tree-wide]");
             await Click(w,".tree-info [data-act=preview]");
-            await Wait(w,"q('#lens .review')&&q('#lens [data-act=lens-back]')");
-            await Click(w,"#lens [data-act=lens-back]");
+            await Wait(w,"!q('#lens').classList.contains('tree-wide')&&q('#branch-pane').offsetHeight>0");
             await Wait(w,"q('#graph[data-ready=true] .node.inspected')?.dataset.jump==='"+first+"'",15);
             await Click(w,".plan-toggle");
             await Wait(w,"q('.tree-prompts').offsetHeight>0&&q('.tree-prompts').textContent.includes('找反例')&&q('.tree-prompts').textContent.includes('核对依据')");
             await Click(w,".tree-prompts button");
             await Wait(w,"q('#graph .node.hot')?.dataset.jump==='"+first+"'&&q('#draft').value.length>0&&q('#activity').hidden");
             await TreeGesture(w,"#graph .node.id"+current);
-            await Click(w,".tree-info .tree-actions [data-act=tree-ask]");
+            await Click(w,"#branch-pane [data-act=tree-ask]");
             await Wait(w,"q('#draft').value==="+combined+"&&q('.refpill')&&q('#answer h2').textContent==="+before);
             Console.WriteLine("节点预览、跨分支对比、建议问题和两份草稿通过");
             var p=await TreePoint(w,"#graph");
@@ -113,9 +139,11 @@ namespace JuDu {
             await Click(w,"[data-map=fit]");
             await DragEdge(w,"se",-170,-390);
             await CheckTreeBounds(w);
+            await CheckLinkedPane(w,first);
             w.WindowState=FormWindowState.Maximized;
             await Task.Delay(500);
             await CheckTreeBounds(w);
+            await CheckLinkedPane(w,first);
             await Click(w,"[data-map=actual]");
             await Click(w,"#bar [data-act=tree]");
             await AwaitSide(w,false);

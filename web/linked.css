@@ -1,0 +1,38 @@
+/* 回看保留原来的正文、阅读位置和草稿，只有明确追问时才切换分支。 */
+#layout #reader.reviewing :is(#reading-page,#synthesis,#workspace-source,#dock){display:none!important}
+#branch-pane{display:flex;flex:1;flex-direction:column;min-height:0;min-width:0;grid-area:3/1/7/-1;background:var(--paper)}
+.branch-header{flex:none;justify-content:space-between;padding:9px 15px;background:var(--amber);color:var(--gold);gap:8px;border-block:1px solid var(--line)}
+.branch-header strong{display:flex;align-items:center;min-width:0;gap:6px;font-size:14px;overflow-wrap:anywhere;line-height:1.45}
+.branch-header .simple{color:var(--gold);min-width:0;max-width:58%;background:var(--surface);padding:5px 9px}
+.branch-header .simple span{min-width:0;text-overflow:ellipsis;overflow:hidden}
+.branch-body,.branch-result{display:flex;flex:1;min-height:0;min-width:0}
+.branch-result{flex-direction:column}
+.branch-original{display:none}
+.branch-article{padding:14px 19px 25px;scrollbar-width:thin;min-height:0}
+.branch-article h3{font-size:16px;margin:18px 0 5px}
+.branch-article .answerhead>strong{display:none}
+#branch-pane footer{flex:none;padding:10px 14px 13px;gap:6px;background:var(--surface);flex-wrap:wrap}
+#branch-pane footer button{font-size:13px;min-height:36px}
+#branch-definition{flex:none;max-height:32vh;overflow:auto;padding:9px 14px;background:var(--wash);color:var(--body);scrollbar-width:thin}
+#branch-definition p{font-size:14px;line-height:1.7;margin-top:5px;overflow-wrap:anywhere}
+#branch-definition strong{overflow-wrap:anywhere}
+.linked-ideas{display:none}
+#layout:not([data-side=inside]):has(#answer:not([hidden])):not(:has(.generating)) #lens:not(.tree-wide) :is(.tree-actions,.tree-notes>p){display:none}
+#layout:not([data-side=inside]):has(#answer:not([hidden])):not(:has(.generating)) #lens:not(.tree-wide) .linked-ideas{display:flex;gap:5px;flex-wrap:wrap;margin-top:9px}
+.linked-ideas small{font-size:12px;flex-basis:100%}
+.linked-ideas button{background:var(--wash);color:var(--green);line-height:1.65;font-size:13px;text-align:left;justify-content:flex-start;padding:6px 9px}
+.linked-ideas button:hover{background:var(--chosen)}
+@container (min-width:920px){
+  .branch-original{display:block;flex:0 0 37%;min-width:0;overflow:auto;scrollbar-width:thin;background:var(--panel);padding:23px;border-right:1px solid var(--line)}
+  .branch-original .quote{background:var(--surface);margin-top:14px}
+  .branch-original+.branch-result .branch-article>.quote{display:none}
+  .branch-article{padding:24px clamp(22px,3vw,66px) 40px}
+  .branch-header,#branch-pane footer{padding-inline:24px}
+}
+@container (max-width:395px){
+  .branch-header{padding:7px 10px}
+  .branch-header strong{font-size:13px}
+  #branch-pane footer{padding:8px 9px;gap:3px}
+  #branch-pane footer button{font-size:12px;padding-inline:7px}
+  .branch-article{padding-inline:13px}
+}

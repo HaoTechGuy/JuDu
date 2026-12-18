@@ -15,8 +15,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/HaoTechGuy/JuDu/releases/download/v1.8.0/JuDu-1.8.0-x64.msi"><img src="docs/assets/installer.svg" width="184" height="54" alt="下载安装版 · MSI · 64.7 MiB"></a>
-  <a href="https://github.com/HaoTechGuy/JuDu/releases/download/v1.8.0/JuDu-1.8.0-portable.zip"><img src="docs/assets/portable.svg" width="184" height="54" alt="下载便携版 · ZIP · 38.50 MiB"></a>
+  <a href="https://github.com/HaoTechGuy/JuDu/releases/download/v1.8.1/JuDu-1.8.1-x64.msi"><img src="docs/assets/installer.svg" width="184" height="54" alt="下载安装版 · MSI · 64.7 MiB"></a>
+  <a href="https://github.com/HaoTechGuy/JuDu/releases/download/v1.8.1/JuDu-1.8.1-portable.zip"><img src="docs/assets/portable.svg" width="184" height="54" alt="下载便携版 · ZIP · 38.51 MiB"></a>
 </p>
 
 <p align="center">
@@ -90,7 +90,7 @@
 
 这一步从 3 走到 **1.4**，越过了最低点 2。原句只说优化器根据梯度调整参数。**1.4 这个结果取决于后来给出的损失函数、初始值和学习率。**
 
-追问树会在正文旁边展开。绿色连线标出所选问题的来路，金色虚线标出引用。点击第 1 问，能读到当时的答案要点，第 2 问的草稿仍然保留。
+追问树会在正文旁边展开。绿色连线标出所选问题的来路，金色虚线标出引用。点击第 1 问，旁边就会显示当时的完整回答。点回答里的「返回原文」，树也会定位到那次拾取。点击「返回第 2 问」就能回到原来的草稿和阅读位置。
 
 **接下来问什么？** 点击「怎么问」，选择「找反例」或「追查前提」。想把两次回答放在一起核对时，点击「对比提问」。问题先填入草稿，编辑后再发送。
 
@@ -102,7 +102,7 @@
 
 ## 开始阅读
 
-1. **安装句读**　Windows 10 / 11 x64 需要 .NET Framework 4.8 和 Microsoft Edge WebView2。[安装版](https://github.com/HaoTechGuy/JuDu/releases/download/v1.8.0/JuDu-1.8.0-x64.msi)随附 Node.js。[便携版](https://github.com/HaoTechGuy/JuDu/releases/download/v1.8.0/JuDu-1.8.0-portable.zip)需要在默认路径安装 Node.js 24.5 或更高版本。安装包尚未签名，可核对 [SHA-256 校验值](https://github.com/HaoTechGuy/JuDu/releases/download/v1.8.0/SHA256SUMS.txt)。
+1. **安装句读**　Windows 10 / 11 x64 需要 .NET Framework 4.8 和 Microsoft Edge WebView2。[安装版](https://github.com/HaoTechGuy/JuDu/releases/download/v1.8.1/JuDu-1.8.1-x64.msi)随附 Node.js。[便携版](https://github.com/HaoTechGuy/JuDu/releases/download/v1.8.1/JuDu-1.8.1-portable.zip)需要在默认路径安装 Node.js 24.5 或更高版本。安装包尚未签名，可核对 [SHA-256 校验值](https://github.com/HaoTechGuy/JuDu/releases/download/v1.8.1/SHA256SUMS.txt)。
 2. **连接模型**　点击右上角的齿轮，选择 PJLab DeepInfer、DeepSeek 或其他兼容 OpenAI Chat Completions 的服务。填写自己的 API Key 和模型 ID，测试连接后保存。也可以[连接本机模型](docs/使用说明.md#其他兼容接口或本机模型)。
 3. **选择领域**　支持自动识别、计算机、人工智能、金融、电磁学、工业软件、科学、PDE 和自定义领域。拾取文字后可核对原文，按 <kbd>Ctrl</kbd> + <kbd>Enter</kbd> 发送解读。遇到无法取词的 PDF，可以直接粘贴。
 

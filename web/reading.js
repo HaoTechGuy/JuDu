@@ -77,6 +77,7 @@ export class ReadingPosition {
       view.inputCursor=this.source.selectionStart
       return
     }
+    if(this.answer.closest('.reviewing'))return
     const record={id:article,y:this.answer.scrollTop,
       details:Array.from(this.answer.querySelectorAll('details'),node=>node.open),
       cursor:this.editor.selectionStart}

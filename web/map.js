@@ -57,6 +57,7 @@ function details(t,pane,n){
       <strong tabindex="0" title="${esc(n.title)}">${esc(n.type==='source'?n.original:n.title)}</strong>
       ${n.key?'<p>'+esc(n.key)+'</p>':''}
       ${next.length?'<div class="tree-next"><small>从这里展开</small>'+next.map(c=>jump(c.id,describe(t,c))).join('')+'</div>':''}
+      ${!origin?'<div class="linked-ideas"><small>接下来可以问 · 点击填入草稿</small>'+prompts.map((idea,index)=>idea.label==='接着问'?'':btn('tree-ask',idea.label,'',id+' data-index="'+index+'" title="'+esc(idea.text)+'"')).join('')+'</div>':''}
     </div>
     <div class="tree-prompts" hidden><small>选择一个方向，填入草稿后可以修改</small>
       ${prompts.map((idea,index)=>btn('tree-ask','<b>'+esc(idea.label)+'</b><span>'+esc(idea.text)+'</span>','',id+' data-index="'+index+'"')).join('')}</div>
@@ -73,7 +74,7 @@ function details(t,pane,n){
   }
   icons()
 }
-export async function paintMap(t,pane,focus,save,panel,showAll) {
+export async function paintMap(t,pane,focus,save,panel,showAll,onSelect) {
   const ticket=++renderId
   const color=configureColors(pane)
   const used=related(t,panel.chosen||t.active)
@@ -140,6 +141,7 @@ export async function paintMap(t,pane,focus,save,panel,showAll) {
     }
     lines.forEach((line,index)=>line.classList.toggle('active-edge',direct.has(targets[index])))
     details(t,pane,selected)
+    onSelect(selected)
     if(reveal)view.locate(items.get(selected),reveal==='center')
   }
   board.addEventListener('click',event=>{

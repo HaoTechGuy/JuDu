@@ -13,6 +13,7 @@ import {profileDialog} from './profile-view'
 import {appendReading,pictureDialog} from './picture'
 import {CaptureHistory,chooseCapture,pasteLength} from './capture'
 import {questionIdeas} from './inquiry'
+import {showLinked,clearLinked,previewTerm,closePreviewTerm} from './linked'
 import {$,esc,i,icons,btn,summary,answer,meaning,dock,lens,merged,records,quote,nameOf} from './view'
 import lucideNotice from '../node_modules/lucide/LICENSE?raw'
 import mermaidNotice from '../node_modules/@mermaid-js/mermaid-base/LICENSE?raw'
@@ -23,7 +24,7 @@ const labBase='https://token.pjlab.org.cn/v1'
 const labModels=['deepseek-v4.1-flash','glm-5.3','glm-5.3-flash','qwen4-35b']
 const callbacks=new Map()
 let serial=0,t,library,config,mode,panel,busy,saveTimer,toastTimer,folded=false,labels=true,pin=true,focus=false
-let panelStack=[],selection='',returnAction,customField=''
+let panelStack=[],selection='',selectionTarget,returnAction,customField=''
 let treeView
 let prefs,settingsPanel,started=false,changing=false,settingsRevision=0
 let customSkills=[]
@@ -278,6 +279,18 @@ function treeSize(wide){
 function releaseTree(){
   treeView?.disconnect()
   treeView=null
+  clearLinked()
+}
+function linkReading(node){
+  if(!node||node.id===t.active||mode!=='read'||busy||$('#layout').dataset.side==='inside')return clearLinked()
+  if($('#branch-pane').hidden)position.remember()
+  more(false)
+  $('#explain-selected').hidden=true
+  typeset(showLinked(t,node,labels)).catch(fail)
+}
+function returnCurrent(){
+  treeView.select(t.active)
+  if(draft(t).text)resume()
 }
 function restoreTree(){
   if(mode!=='read'||!active()||$('#layout').dataset.side==='inside')return
@@ -308,7 +321,7 @@ async function repaintSide(){
       current.chosen=id
       current.reveal=true
       repaintSide().catch(fail)
-    })
+    },node=>{if(current===panel)linkReading(node)})
     if(current===panel&&parent.isConnected)treeView=map
     else map?.disconnect()
   }else if(panel.scroll!=null&&$('#lens .scroll'))$('#lens .scroll').scrollTop=panel.scroll
@@ -361,6 +374,7 @@ function renderTerm(anchor){
 }
 function render(){
   position.remember()
+  clearLinked()
   more(false)
   $('#explain-selected').hidden=true
   displayOriginal()
@@ -541,6 +555,7 @@ async function request(kind,value){
       if(kind==='capture'&&!panel)source.focus({preventScroll:true})
       if(stopped)toast(kind==='ask'?'已停止，问题已放回草稿。':'已停止，原文已保留。')
     }
+    if(panel?.view==='tree'&&panel.chosen!==t.active)linkReading(byId(t,panel.chosen))
     if(!changing&&!$('#modal').open){
       await store()
       host.postMessage({op:'settled',id:++serial})
@@ -644,7 +659,7 @@ function settings(initial='models'){
     <select id="format"><option value="json">JSON 对象</option><option value="schema">JSON Schema（支持结构化输出的模型）</option><option value="text">依照提示词返回 JSON</option></select>
     <p>密钥与历史由当前 Windows 账户加密保存。测试连接只发送公开例句。</p>
     ${btn('test','测试连接','outline')}<span id="test-result"></span>
-    <details><summary>关于句读</summary><p>Windows 桌面阅读器 1.8.0 · Pi AI 1.10.0<br>本机资料目录 %LOCALAPPDATA%\\JuDuReader\\data</p>
+    <details><summary>关于句读</summary><p>Windows 桌面阅读器 1.8.1 · Pi AI 1.10.0<br>本机资料目录 %LOCALAPPDATA%\\JuDuReader\\data</p>
     <pre id="licenses"></pre></details></fieldset></section>${shortcutFields()}`,'保存模型设置',()=>settingsPanel.submit(async()=>{
       config=await call('settings',{config:readSettings()})
       render()
@@ -790,7 +805,9 @@ async function action(d,trigger){
     }
     case 'more':return more($('#more-menu').hidden)
     case 'size-default':return call('size-default')
-    case 'read-original':return read(byId(t,d.id))
+    case 'read-original':
+      if(trigger?.closest('#branch-pane')&&treeView)return treeView.select(d.id)
+      return read(byId(t,d.id))
     case 'dismiss-term':{
       dismissTerm(t)
       renderTerm()
@@ -866,6 +883,7 @@ async function action(d,trigger){
     }
     case 'term':{
       const src=byId(t,d.source)
+      if(trigger?.closest('#branch-pane'))return previewTerm(src,d.index)
       const n=src.terms[Number(d.index)]
       const owner=trigger?.closest('#lens')?byId(t,panel.id):active()
       const article=articleFor(t,owner)
@@ -876,11 +894,25 @@ async function action(d,trigger){
       if(t.nodes.length!==count)await learn(src.field,active())
       return
     }
+    case 'hide-preview-term':return closePreviewTerm()
+    case 'ask-preview-term':{
+      const src=byId(t,d.source)
+      const count=t.nodes.length
+      const owner=byId(t,panel.chosen)
+      openTerm(t,src,src.terms[Number(d.index)],owner)
+      read(active(),{push:false,editing:true})
+      if(t.nodes.length!==count)await learn(src.field,active())
+      return
+    }
     case 'selection':{
-      draft(t).text=appendDefinition(draft(t).text,selection,textInput.maxLength)
-      draft(t).pos=draft(t).text.length
+      const target=byId(t,selectionTarget)
+      const message=appendDefinition(t.drafts[target.id]?.text||'',selection,textInput.maxLength)
+      const entry=t.drafts[target.id]||={ref:null}
+      entry.text=message
+      entry.pos=message.length
       $('#explain-selected').hidden=true
-      textInput.value=draft(t).text
+      if(target.id!==t.active)return read(target,{editing:true})
+      textInput.value=message
       sync();resume();deferStore()
       break
     }
@@ -926,7 +958,19 @@ async function action(d,trigger){
       panel.index=Math.max(0,(panel.index||0)+(act==='list-next'?1:-1))
       filterRecords()
       return
-    case 'preview':return openSide('preview',d.id,true)
+    case 'return-current':return returnCurrent()
+    case 'preview':
+      if(treeView&&!busy&&trigger?.closest('#reader')&&!trigger.closest('.evidence')){
+        treeView.select(d.id)
+        return
+      }
+      if(panel?.view==='tree'&&panel.wide&&$('#layout').dataset.side!=='inside'&&mode==='read'&&!busy){
+        panel.wide=false
+        treeSize(false)
+        treeView.select(d.id)
+        return
+      }
+      return openSide('preview',d.id,true)
     case 'lens-back':{
       const previous=panelStack.pop()
       if(!previous)return closeSide()
@@ -939,7 +983,16 @@ async function action(d,trigger){
     case 'continue':return read(byId(t,panel.id),{editing:true})
     case 'back':visit(t,t.trail.pop(),false);return read(active(),{push:false,editing:true})
     case 'ref':case 'unref':
+      if(act==='ref'&&draft(t).ref&&draft(t).ref!==d.id){
+        const previous=byId(t,draft(t).ref)
+        return dialog('更换草稿引用？','<p>把'+esc(nameOf(t,previous))+'换成'+esc(nameOf(t,byId(t,d.id)))+'，保留已写好的问题。</p>','更换引用',()=>{
+          draft(t).ref=d.id
+          read(active(),{push:false})
+          $('#modal').addEventListener('close',resume,{once:true})
+        })
+      }
       draft(t).ref=act==='ref'?d.id:null
+      if(panel?.view==='tree')return read(active(),{push:false,editing:true})
       closeSide()
       mode='read';render();resume();return deferStore()
     case 'new':return newTopic()
@@ -970,7 +1023,7 @@ async function action(d,trigger){
         library.splice(Number(d.index),1);await store(true);await store(true);await repaintSide()
       })
     case 'restore':{
-      const target=panel.id
+      const target=d.id||panel.id
       return dialog('回到第 '+num(t,byId(t,target))+' 问？','<p>后续解读只参考这一步之前的内容和这次回答。完整进度保留在主题菜单。</p>','回到这里',async()=>{
         const branch=rewind(t,target)
         await switchTopic(branch)
@@ -1087,6 +1140,8 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){
     e.preventDefault()
     if(panel?.view==='tree'&&panel.wide){action({act:'tree-wide'}).catch(fail);return}
+    if(closePreviewTerm())return
+    if(!$('#branch-pane').hidden&&!panelStack.length){returnCurrent();return}
     if(!$('#more-menu').hidden){more(false);$('#more').focus();return}
     if(!$('#explain-selected').hidden){$('#explain-selected').hidden=true;return}
     if((e.target.id==='find'||e.target.id==='topic-search')&&e.target.value){
@@ -1124,11 +1179,13 @@ document.addEventListener('pointerup',e=>{
   const popup=$('#explain-selected')
   if(e.target.closest('#explain-selected'))return
   popup.hidden=true
-  if(!e.target.closest('#answer,#workspace-source')||busy)return
+  if(!e.target.closest('#answer,#workspace-source,#branch-pane')||busy)return
+  selectionTarget=e.target.closest('#branch-pane')?panel.chosen:t.active
+  if(selectionTarget==='root')return
   const text=getSelection().toString().trim()
   if(!text||text.length>250)return
   selection=text
-  popup.textContent=draft(t).text?'追加到草稿':'解释选中文字'
+  popup.textContent=selectionTarget!==t.active?'从这里追问选中文字':draft(t).text?'追加到草稿':'解释选中文字'
   popup.hidden=false
   const bounds=$('#reader').getBoundingClientRect()
   popup.style.left=Math.min(bounds.right-popup.offsetWidth-8,Math.max(bounds.left+8,e.clientX))+'px'

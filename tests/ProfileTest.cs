@@ -8,10 +8,11 @@ namespace JuDu {
         static async Task CheckProfile(ReaderWindow w){
             await Until(()=>Task.FromResult(w.Ready&&w.FlushOnClose),25,"读取历史测试资料");
             await Wait(w,"q('#answer [data-act=read-original]')&&q('#synthesis .cite')");
+            await CheckDefaultTree(w);
             await Click(w,"#synthesis .cite");
             await AwaitSide(w,true);
-            await Wait(w,"q('#lens [data-act=restore]')");
-            await Click(w,"#lens [data-act=restore]");
+            await Wait(w,"q('[data-act=restore]')?.offsetHeight>0");
+            await Click(w,"[data-act=restore]");
             await Click(w,"#task [type=submit]");
             await Wait(w,"!q('#modal').open&&q('#synthesis .meta').textContent.includes('1')");
             await CheckDefaultTree(w);
