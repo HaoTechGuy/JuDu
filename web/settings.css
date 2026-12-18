@@ -1,10 +1,13 @@
 #modal:has(#settings-tabs){padding:17px 18px;overflow:hidden}
 #modal:has(#settings-tabs) #task{display:flex;flex-direction:column;max-height:calc(100dvh - 58px)}
+#modal:has(#settings-tabs) #task>.line,#settings-tabs,#modal:has(#settings-tabs) #dialog-error{flex:none}
 #settings-tabs{display:flex;gap:4px;padding:4px;background:var(--well);border-radius:12px;margin:13px 0 3px}
 #settings-tabs button{flex:1;min-height:34px;color:var(--muted);font-size:13px;font-weight:600}
 #settings-tabs button[aria-pressed=true]{background:var(--surface);color:var(--green);box-shadow:var(--lift)}
-.settings-page{min-height:0;min-width:0;padding:0 3px 4px;margin:0 -3px;border:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}
-#modal:has(#settings-tabs) footer{border-top:1px solid var(--line);flex-shrink:0;margin-top:8px;padding:12px 0 0}
+/* 标题和操作按钮各自占用空间，只有中间的内容区滚动。 */
+.settings-page{min-height:0;min-width:0;flex:0 1 auto;padding:0 7px 4px 3px;margin:0 -10px 0 -3px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--scroll) transparent;scroll-padding-block:6px}
+#model-settings{min-width:0;border:0;padding:0;margin:0}
+#modal:has(#settings-tabs) footer{border-top:1px solid var(--line);flex:none;margin-top:8px;padding:12px 0 0;background:var(--surface)}
 .key-row{display:grid;align-items:center;grid-template-columns:minmax(80px,1fr) minmax(132px,auto) 28px;gap:5px;padding:12px 0;border-top:1px solid var(--line);font-size:13px;font-weight:600}
 .key-row .square{width:28px;height:30px;color:var(--muted)}
 .key-row .square:disabled{opacity:.42}

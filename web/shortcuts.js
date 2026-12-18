@@ -79,7 +79,7 @@ export function bindSettings({prefs,call,fail,initial,onSaved}){
     stop()
     const active=name==='keys'
     shortcuts.hidden=!active
-    models.hidden=models.disabled=active
+    $('#model-page').hidden=models.disabled=active
     for(const tab of tabs)tab.setAttribute('aria-pressed',String(tab.dataset.page===name))
     $('#dialog-error').hidden=true
     submit.textContent=active?'保存快捷键':'保存模型设置'

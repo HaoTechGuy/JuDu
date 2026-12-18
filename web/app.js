@@ -493,7 +493,8 @@ function settings(initial='models'){
       <button type="button" data-page="models">${i('settings-2')}模型与外观</button>
       <button type="button" data-page="keys">${i('keyboard')}快捷键</button>
     </div>
-    <fieldset id="model-settings" class="settings-page">
+    <section id="model-page" class="settings-page" aria-label="模型与外观">
+    <fieldset id="model-settings">
     <div class="appearance">
       <span>外观<small>自动保存</small></span>
       <div role="group" aria-label="外观，选择后自动保存">
@@ -520,8 +521,8 @@ function settings(initial='models'){
     <select id="format"><option value="json">JSON 对象</option><option value="schema">JSON Schema（支持结构化输出的模型）</option><option value="text">依照提示词返回 JSON</option></select>
     <p>密钥与历史由当前 Windows 账户加密保存。测试连接只发送公开例句。</p>
     ${btn('test','测试连接','outline')}<span id="test-result"></span>
-    <details><summary>关于句读</summary><p>Windows 桌面阅读器 1.6.0 · Pi AI 1.10.0<br>本机资料目录 %LOCALAPPDATA%\\JuDuReader\\data</p>
-    <pre id="licenses"></pre></details></fieldset>${shortcutFields()}`,'保存模型设置',()=>settingsPanel.submit(async()=>{
+    <details><summary>关于句读</summary><p>Windows 桌面阅读器 1.6.1 · Pi AI 1.10.0<br>本机资料目录 %LOCALAPPDATA%\\JuDuReader\\data</p>
+    <pre id="licenses"></pre></details></fieldset></section>${shortcutFields()}`,'保存模型设置',()=>settingsPanel.submit(async()=>{
       config=await call('settings',{config:readSettings()})
       render()
       toast('模型设置已保存。')

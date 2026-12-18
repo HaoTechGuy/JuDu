@@ -11,7 +11,7 @@ namespace JuDu {
         static string root,dir;
         static bool migration,badge,switching,drawer,review,offline,online,maximize,readingTools,lookup,sizing,interaction,appearance,profile;
         static int result=1;
-        static bool pictureTest,regionTest,imageDraft,localOnly,sources,hotkeys;
+        static bool pictureTest,regionTest,imageDraft,localOnly,sources,hotkeys,settingsLayout;
         [STAThread]
         static int Main(string[] args){
             Console.OutputEncoding=new System.Text.UTF8Encoding(false);
@@ -45,6 +45,7 @@ namespace JuDu {
             imageDraft=args.Length==2&&args[0]=="--image-draft";
             sources=args.Length==2&&args[0]=="--sources";
             hotkeys=args.Length==1&&args[0]=="--shortcuts";
+            settingsLayout=args.Length==1&&args[0]=="--settings-layout";
             if(interaction||appearance||profile||imageDraft||sources){
                 var folder=Path.Combine(root,"data","v2");
                 Directory.CreateDirectory(folder);
@@ -80,7 +81,9 @@ namespace JuDu {
         static int Run(){
             CoreWebView2Environment.SetLoaderDllFolderPath(dir);
             using(var settings=new Service(root,dir)){
-                settings.Save("preferences",Service.Json.Serialize(new Preferences{pickup="U",toggle="I",snip="O"}));
+                var prefs=new Preferences{pickup="U",toggle="I",snip="O"};
+                if(settingsLayout){prefs.width=480;prefs.height=530;prefs.theme="dark";}
+                settings.Save("preferences",Service.Json.Serialize(prefs));
                 if(pictureTest)settings.Configure(new Options{provider="custom",url="http://127.0.0.1:18274/v1",model="judu-vision",vision="judu-vision",env=false,schema=true});
                 if(offline)settings.Configure(new Options{provider="custom",url="http://127.0.0.1:0/v1",model="qwen-local",env=false});
                 if(readingTools||interaction||profile)settings.Configure(new Options{provider="custom",url="http://127.0.0.1:18273/v1",model="qwen-local",env=false,schema=true});
@@ -99,6 +102,7 @@ namespace JuDu {
                         else if(imageDraft)await CheckImageDraft(win);
                         else if(sources)await CheckSources(win);
                         else if(hotkeys)await CheckShortcuts(win);
+                        else if(settingsLayout)await CheckSettingsLayout(win);
                         else if(regionTest)await CheckRegion(win);
                         else if(appearance)await CheckAppearance(win);
                         else if(profile)await CheckProfile(win);
