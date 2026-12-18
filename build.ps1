@@ -61,6 +61,21 @@ $refs+='/link:obj\uia\lib\net45\Interop.UIAutomationClient.dll'
 $refs+=$libs | ForEach-Object {"/r:$pack\$_"}
 $parameters=@('/nologo','/codepage:65001','/optimize+','/platform:x64','/win32manifest:native\app.manifest','/win32icon:obj\reader.ico','/resource:obj\assets.zip,assets.zip')+$refs
 $parameters+='/resource:obj\ocr.zip,ocr.zip'
+# 校验值随程序一起编译。启动时可以直接核对本机文件。
+foreach($archive in 'assets.zip','ocr.zip'){
+    $hashes=[ordered]@{}
+    $zip=[IO.Compression.ZipFile]::OpenRead((Resolve-Path ".\obj\$archive").Path)
+    try{
+        foreach($entry in $zip.Entries){
+            if(!$entry.Name){continue}
+            $stream=$entry.Open()
+            try{$hashes.Add($entry.FullName,(Get-FileHash -InputStream $stream -Algorithm SHA256).Hash)}
+            finally{$stream.Dispose()}
+        }
+    }finally{$zip.Dispose()}
+    $hashes | ConvertTo-Json -Compress | Set-Content -LiteralPath ".\obj\$archive.json" -Encoding utf8NoBOM
+    $parameters+="/resource:obj\$archive.json,$archive.json"
+}
 & "$framework\csc.exe" $parameters /target:winexe /out:bin\句读.exe .\native\*.cs
 if($LASTEXITCODE){throw 'Windows 应用编译失败'}
 & "$framework\csc.exe" $parameters /define:INCLUDED_NODE /target:winexe /out:bin\JuDu.exe .\native\*.cs

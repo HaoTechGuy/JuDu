@@ -45,6 +45,21 @@ export class ReadingPosition {
     this.editor=editor
     this.page=null
   }
+  changeTerm(n,cursor,anchor){
+    this.page={...this.page,id:n.id}
+    for(const el of document.querySelectorAll('#answer [data-act=term],#workspace-source [data-act=term]')){
+      const marked=el.textContent===n.word
+      if(el.classList.contains('word'))el.classList.toggle('marked',marked)
+      else el.setAttribute('aria-pressed',String(marked))
+    }
+    this.editor.setSelectionRange(cursor,cursor)
+    if(n.word&&anchor&&this.answer.contains(anchor)){
+      const box=this.answer.getBoundingClientRect()
+      const rect=anchor.getBoundingClientRect()
+      if(rect.bottom>box.bottom)this.answer.scrollTop+=rect.bottom-box.bottom+8
+      else if(rect.top<box.top)this.answer.scrollTop+=rect.top-box.top-8
+    }
+  }
   remember(){
     const page=this.page
     if(!page)return

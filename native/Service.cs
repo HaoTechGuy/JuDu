@@ -104,6 +104,7 @@ namespace JuDu {
             Config=o;
         }
         public void Cancel(){
+            if(preparing)canceled=true;
             if(running!=null&&!running.HasExited){canceled=true;running.Kill();}
         }
         public bool Busy {get{return running!=null||preparing;}}

@@ -110,7 +110,10 @@ export function exportMarkdown(t){
   for(const item of t.nodes.slice(1)){
     const parent=byId(t,item.parent)
     if(item.type==='source')out.push('## 第 '+(++index)+' 次拾取',literal(item.original),'### 整段意思')
-    else if(item.type==='term')out.push('### 术语',literal(item.word))
+    else if(item.type==='term'){
+      out.push('### 术语',literal(item.word))
+      if(numbers.has(parent.id))out.push('来自第 '+numbers.get(parent.id)+' 问。')
+    }
     else{
       out.push('### 第 '+numbers.get(item.id)+' 问',literal(item.title))
       out.push(literal('接着'+(numbers.has(parent.id)?'第 '+numbers.get(parent.id)+' 问':parent.title)+

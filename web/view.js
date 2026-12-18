@@ -4,10 +4,16 @@ import {createIcons,Keyboard,Scan,Sun,Moon,BookOpenText,Pin,Minus,Square,Setting
   Copy,Check,Plus,Route,CornerDownRight,GitFork,Search,Archive,Undo2,BookMarked,Lightbulb} from 'lucide'
 import {byId,captures,num,questions,sourceOf,isQuestion,related,align,clip,childrenOf} from './scene.js'
 export const $=s=>document.querySelector(s)
-export const icons=()=>createIcons({icons:{Keyboard,Scan,Sun,Moon,BookOpenText,Pin,Minus,Square,Settings2,History,X,ChevronDown,ChevronRight,ChevronLeft,
+const iconOptions={icons:{Keyboard,Scan,Sun,Moon,BookOpenText,Pin,Minus,Square,Settings2,History,X,ChevronDown,ChevronRight,ChevronLeft,
   Sparkles,Monitor,BrainCircuit,Landmark,Magnet,Boxes,FlaskConical,Sigma,PenLine,Calculator,ListChecks,GraduationCap,ChartNoAxesCombined,Puzzle,Library,ExternalLink,
   GripHorizontal,ArrowRight,ArrowLeft,ArrowUp,ArrowUpRight,ScanText,Link2,ClipboardPaste,TextQuote,
-  Copy,Check,Plus,Route,CornerDownRight,GitFork,Search,Archive,Undo2,BookMarked,Lightbulb},attrs:{'aria-hidden':'true','stroke-width':1.8}})
+  Copy,Check,Plus,Route,CornerDownRight,GitFork,Search,Archive,Undo2,BookMarked,Lightbulb},attrs:{'aria-hidden':'true','stroke-width':1.8}}
+export function icons(){
+  if(!$('i[data-lucide]'))return
+  createIcons(iconOptions)
+  // Lucide 会保留占位属性。移除后只需处理下一次新增的图标。
+  for(const icon of document.querySelectorAll('svg[data-lucide]'))icon.removeAttribute('data-lucide')
+}
 export const esc=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
 export const i=name=>`<i data-lucide="${name}"></i>`
 export const btn=(act,text,cls='plain',attr='')=>`<button type="button" class="${cls}" data-act="${act}" ${attr}>${text}</button>`
@@ -61,7 +67,7 @@ export function quote(src,labels,word='') {
 }
 function sources(t,n) {
   const src=sourceOf(t,n)
-  const saved=n.type==='term'?src:n
+  const saved=n.type==='term'?byId(t,n.parent):n
   const materials=saved.materials||[]
   const rows=[...materials,{id:'O',kind:'用户原文',title:nameOf(t,src),text:src.original}]
   const matched=n.evidence||[]
@@ -96,8 +102,8 @@ function response(t,n,marked) {
     ${n.formula?`<div class="math" data-formula>${esc(n.formula)}</div>`:''}
     ${n.key!==n.text?`<p class="conclusion">${n.type==='term'?'<b>在这句话里</b> ':''}${terms(n.key,src,marked)}</p>`:''}${src.field==='金融'||n.openEvidence?sources(t,n)+extra:extra+sources(t,n)}`
 }
-export function meaning(n,article){
-  const title=article.type==='source'?'返回原文':'返回回答'
+export function meaning(n,article,hasDraft){
+  const title=hasDraft?'返回草稿':article.type==='source'?'返回原文':'返回回答'
   return `<div class="meaning-head"><h2>${esc(n.word)}</h2>${n.english&&n.english!==n.word?'<small>'+esc(n.english)+'</small>':''}
     <span class="spacer"></span><button type="button" class="simple" id="mark-term" data-act="mark-term" hidden></button>${btn('dismiss-term',i('arrow-left')+title,'simple','title="返回阅读（Esc）"')}</div>
     <div class="meaning-text"><p>${esc(n.text)}</p>${n.key!==n.text?'<p><b>在这句话里</b> '+esc(n.key)+'</p>':''}</div>`
@@ -121,14 +127,35 @@ export function dock(t,d){
   const prev=byId(t,t.trail.at(-1))
   const n=byId(t,t.active)
   const ref=byId(t,d.ref)
-  const back=prev?btn('back',i('arrow-left')+'回到'+esc(nameOf(t,prev))+(t.drafts[prev.id]?.text?' · 草稿':''),'return'):''
-  return (ref?`<span class="refpill">${preview(ref.id,'引用'+nameOf(t,ref),'plain',ref.title)}${btn('unref',i('x'),'square','title="取消引用"')}</span>`:'')+(n.type==='term'?'':back)
+  const previous=prev?'回到'+nameOf(t,prev)+(t.drafts[prev.id]?.text?' · 草稿':''):''
+  const back=prev?btn('back',i('arrow-left')+'<span>'+esc(previous)+'</span>','return',`title="${esc(previous)}" aria-label="${esc(previous)}"`):''
+  const target=n.type==='term'?'追问「'+clip(n.word,14)+'」':'接着'+nameOf(t,n)
+  const context=btn('path',i('route')+'<span>'+esc(target)+'</span>','question-context',`title="查看思路 · ${esc(n.title)}"`)
+  const citation=ref?`<span class="refpill">${preview(ref.id,'引用'+nameOf(t,ref),'plain',ref.title)}${btn('unref',i('x'),'square','title="取消引用"')}</span>`:''
+  return context+citation+(n.type==='term'?'':back)
 }
 const searchCache=new WeakMap()
-function match(n,query){
-  if(!query)return true
-  if(!searchCache.has(n))searchCache.set(n,[n.original,n.title,n.text,n.key,n.formula,n.example].join(' ').toLocaleLowerCase())
-  return searchCache.get(n).includes(query)
+function searchable(n){
+  if(!searchCache.has(n)){
+    const fields=[n.title,n.original,n.word,n.english,n.text,n.key,n.formula,n.example,
+      ...(n.background||[]).flatMap(v=>[v.title,v.text]),
+      ...(n.terms||[]).flatMap(v=>[v.word,v.english,v.definition,v.role]),
+      ...(n.materials||[]).flatMap(v=>[v.title,v.text])]
+    const text=fields.filter(Boolean).join('\n')
+    searchCache.set(n,{text,normalized:text.toLocaleLowerCase()})
+  }
+  return searchCache.get(n)
+}
+function searchHit(t,n,query,reference){
+  const {text,normalized}=searchable(n)
+  const start=normalized.indexOf(query)
+  const end=start+query.length
+  const before=text.slice(0,start),after=text.slice(end)
+  const excerpt=(before.length>25?'…':'')+esc(before.slice(-25))+'<mark>'+esc(text.slice(start,end))+'</mark>'+esc(clip(after,54))
+  const title=nameOf(t,n)+(n.type==='term'?'':' · '+clip(n.title,32))
+  const ref=reference?btn('ref','引用','smallbtn','data-id="'+n.id+'"'):''
+  return `<div class="entry search-hit ${t.active===n.id?'selected':''}">${preview(n.id,
+    '<span class="stacked"><b>'+esc(title)+'</b><span>'+excerpt+'</span></span>'+i('chevron-right'),'item',n.title)}${ref}</div>`
 }
 export function records(t,page){
   const reference=page.view==='refs',query=(page.query||'').trim().toLocaleLowerCase()
@@ -136,18 +163,19 @@ export function records(t,page){
   for(let k=t.nodes.length-1;k>0;k--){
     const n=t.nodes[k]
     if(reference&&(!isQuestion(n)||n.id===t.active))continue
-    if(match(n,query)||match(sourceOf(t,n),query))list.push(n)
+    if(!query||searchable(n).normalized.includes(query))list.push(n)
   }
   const size=32
   const last=Math.max(0,Math.ceil(list.length/size)-1)
   const index=Math.min(page.index||0,last)
   const group=new Map()
-  for(const n of list.slice(index*size,(index+1)*size)){
+  const rows=list.slice(index*size,(index+1)*size)
+  for(const n of rows){
     const src=sourceOf(t,n)
     if(!group.has(src))group.set(src,[])
     if(n!==src)group.get(src).push(n)
   }
-  const body=Array.from(group,([src,members])=>{
+  const body=query?rows.map(n=>searchHit(t,n,query,reference)).join(''):Array.from(group,([src,members])=>{
     return `<section class="cluster"><div class="line">${preview(src.id,nameOf(t,src)+' · '+esc(src.label)+i('arrow-up-right'),'clusterhead')}</div>
       ${members.map(n=>{
         const parent=byId(t,n.parent)
@@ -161,7 +189,8 @@ export function records(t,page){
   const pager=last?`<div class="pager">${btn('list-prev',i('chevron-left')+'上一页','plain',index?'':'disabled')}
     <small>${index+1} / ${last+1} 页 · 共 ${list.length} 条</small>
     ${btn('list-next','下一页'+i('chevron-right'),'plain',index<last?'':'disabled')}</div>`:''
-  return `<div class="scroll listings">${body}<div id="empty" ${body?'hidden':''}>${query?'没有匹配的记录':'暂无相关记录'}</div></div>${pager}`
+  const hint=query&&list.length?'<small class="match-count" role="status">'+list.length+' 条匹配 · 回车查看第一条</small>':''
+  return `${hint}<div class="scroll listings">${body}<div id="empty" ${body?'hidden':''}>${query?'没有匹配的记录':'暂无相关记录'}</div></div>${pager}`
 }
 function route(t){
   const list=related(t,t.active).filter(n=>n.type!=='topic')

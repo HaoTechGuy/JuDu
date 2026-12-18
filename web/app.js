@@ -11,6 +11,7 @@ import {allowedURL} from '../core/sources.mjs'
 import {readProfile,record,personalHints,termEntry,markTerm,usableWord,trimProfile} from './profile'
 import {profileDialog} from './profile-view'
 import {appendReading,pictureDialog} from './picture'
+import {CaptureHistory,chooseCapture,pasteLength} from './capture'
 import {$,esc,i,icons,btn,summary,answer,meaning,dock,lens,merged,records,quote,nameOf} from './view'
 import lucideNotice from '../node_modules/lucide/LICENSE?raw'
 import mermaidNotice from '../node_modules/@mermaid-js/mermaid-base/LICENSE?raw'
@@ -51,7 +52,7 @@ function placeWindow(plan){
   const title=expanded?'还原为悬浮窗':'最大化'
   control.title=title
   control.setAttribute('aria-label',title)
-  control.innerHTML=i(expanded?'copy':'square')
+  if(changed||!control.firstElementChild)control.innerHTML=i(expanded?'copy':'square')
   if(changed&&started)displayOriginal()
   icons()
 }
@@ -60,6 +61,15 @@ const $all=q=>document.querySelectorAll(q)
 const modelName=()=>config.model?(config.url===labBase?'PJLab · ':'')+config.model+' · '+(config.env?'本机环境变量':config.hasKey?'已保存密钥':'模型设置'):'配置 PJLab DeepInfer 或其他模型'
 const textInput=$('#draft')
 const source=$('#source')
+const inputHistory=new CaptureHistory()
+const roomy=window.matchMedia('(min-height: 650px)')
+function placeSuggestions(){
+  const suggestions=$('#suggestions')
+  const parent=roomy.matches?$('#dock'):$('#more-menu')
+  if(suggestions.parentElement!==parent)parent.prepend(suggestions)
+}
+roomy.addEventListener('change',placeSuggestions)
+placeSuggestions()
 const position=new ReadingPosition(source,$('#answer'),$('#synthesis'),textInput)
 let filterTimer,elapsedTimer,stopRequested=false
 let received=0
@@ -81,13 +91,14 @@ function filterRecords(){
 function call(op,args={}){
   const id=++serial
   return new Promise((resolve,reject)=>{
-    callbacks.set(id,{resolve,reject})
+    callbacks.set(id,{op,resolve,reject})
     host.postMessage({op,id,...args})
   })
 }
 function warn(text) {
   const bar=$('#modal').open?$('#dialog-error'):$('#notice')
-  bar.textContent=text
+  const message=bar.id==='notice'?bar.querySelector('span'):bar
+  message.textContent=text
   bar.hidden=!text
 }
 function fail(err){warn(err.message||String(err))}
@@ -182,7 +193,8 @@ host.addEventListener('message',({data})=>{
   const c=callbacks.get(data.id)
   if(!c)return
   callbacks.delete(data.id)
-  if(data.error)c.reject(Error(data.error))
+  if(c.op==='ask'&&stopRequested&&data.canceled)c.resolve(null)
+  else if(data.error)c.reject(Error(data.error))
   else c.resolve(data.value)
 })
 function setField(){
@@ -221,12 +233,15 @@ function openPicker(field){
 function inputChanged(){
   $('#length').textContent=source.value.length+' / 6000'
   $('[data-act="explain"]').disabled=busy||!source.value.trim()
+  $('[data-act="clear"]').disabled=busy||!source.value
+  $('#undo-input').hidden=busy||!inputHistory.available(t)
+  $('#undo-input').textContent=t.input?'撤销更改':'撤销清空'
 }
 function sync(){
   if(!active())return
   const d=draft(t)
   $('#send').disabled=busy||!d.text.trim()
-  $('#suggestions').hidden=!!d.text.trim()||busy
+  $('#suggestions').hidden=!!d.text||busy
   textInput.style.height='auto'
   textInput.style.height=Math.min(100,textInput.scrollHeight)+'px'
 }
@@ -254,7 +269,7 @@ async function repaintSide(){
     const parent=$('#graph')
     const {paintMap}=await import('./map')
     if(parent.isConnected)await paintMap(t,parent,focus)
-  }else if(panel.scroll&&$('#lens .scroll'))$('#lens .scroll').scrollTop=panel.scroll
+  }else if(panel.scroll!=null&&$('#lens .scroll'))$('#lens .scroll').scrollTop=panel.scroll
   else if($('.entry.selected'))$('.entry.selected').scrollIntoView({block:'nearest'})
 }
 function openSide(view,id,remember=false){
@@ -269,6 +284,30 @@ function closeSide(){
   drawer.move(false)
   layout()
 }
+function renderFocus(n,article){
+  const showTerm=mode==='read'&&n.type==='term'
+  $('#meaning').hidden=!showTerm
+  $('#meaning').innerHTML=showTerm?meaning(n,article,!!t.drafts[article.id]?.text):''
+  displayProfile()
+  showCount(t,mode)
+  if(mode==='capture')return
+  $('#suggestions').innerHTML=(n.suggestions||[]).slice(0,2).map((s,j)=>btn('suggest','<span>'+esc(s)+'</span>'+i('pen-line'),'suggest',`data-index="${j}" title="填入草稿 · ${esc(s)}"`)).join('')
+  $('#replying').innerHTML=dock(t,draft(t))
+  textInput.placeholder=showTerm?'追问「'+clip(n.word,18)+'」…':'继续追问…'
+  textInput.value=draft(t).text
+  sync()
+}
+function renderTerm(anchor){
+  const n=active(),article=articleFor(t,n)
+  const page=position.page
+  if(panel||page?.mode!=='read'||page.t!==t||page.article!==article.id)return read(n,{push:false})
+  more(false)
+  $('#explain-selected').hidden=true
+  renderFocus(n,article)
+  icons()
+  position.changeTerm(n,draft(t).pos,anchor)
+  deferStore()
+}
 function render(){
   position.remember()
   more(false)
@@ -278,18 +317,13 @@ function render(){
   call('compact',{flag:capture}).catch(fail)
   const n=active()
   const article=n&&articleFor(t,n)
-  const showTerm=!capture&&n?.type==='term'
   $('#bar [data-act="tree"]').hidden=!n
   $('#subject span').textContent=t.name||'句读'
   $('#capture').hidden=!capture
   $('#reading-page').hidden=$('#answer').hidden=$('#dock').hidden=capture
-  $('#meaning').hidden=!showTerm
-  $('#meaning').innerHTML=showTerm?meaning(n,article):''
-  displayProfile()
   $('#synthesis').hidden=capture||!t.summary.length
   $('#model-label').innerHTML=i('settings-2')+esc(modelName())+i('chevron-right')
   setField()
-  showCount(t,mode)
   if(capture){
     $('#pick-label').textContent=captures(t).length?'第 '+(captures(t).length+1)+' 次拾取':'读懂一段话'
     $('[data-act="cancel-pick"]').hidden=!n
@@ -298,15 +332,11 @@ function render(){
     inputChanged()
   }else{
     $('#synthesis').innerHTML=summary(t,folded)
-    $('#answer').innerHTML=answer(t,article,labels,showTerm?n.word:'')
+    $('#answer').innerHTML=answer(t,article,labels,n.type==='term'?n.word:'')
     typeset($('#answer')).catch(fail)
     $('#answer').scrollTop=0
-    $('#suggestions').innerHTML=(n.suggestions||[]).slice(0,2).map((s,j)=>btn('suggest',esc(clip(s,19))+i('arrow-up-right'),'suggest',`data-index="${j}" title="${esc(s)}"`)).join('')
-    $('#replying').innerHTML=dock(t,draft(t))
-    textInput.placeholder=showTerm?'追问「'+clip(n.word,18)+'」…':'继续追问…'
-    textInput.value=draft(t).text
-    sync()
   }
+  renderFocus(n,article)
   layout()
   icons()
   position.restore(t,mode,folded,article?.id)
@@ -333,10 +363,20 @@ function showCapture(text){
   }
   deferStore()
 }
+function replaceInput(text){
+  const appending=text.startsWith(t.input)
+  inputHistory.save(t,text,source.selectionStart,source.scrollTop)
+  showCapture(text)
+  if(appending)source.scrollTop=source.scrollHeight
+}
 function offerCapture(text){
   if(t.input.trim()&&text&&t.input!==text){
-    return dialog('已有未解读的文字','<p>要用刚刚取得的文字替换当前输入吗？取消后会保留原文。</p>','替换',()=>showCapture(text))
+    return chooseCapture(t.input,text,source.maxLength,dialog,value=>{
+      replaceInput(value)
+      $('#modal').addEventListener('close',()=>source.focus(),{once:true})
+    })
   }
+  if(text&&text!==t.input)inputHistory.clear()
   showCapture(text||t.input)
 }
 function read(n,{push=true,editing=false}={}){
@@ -393,6 +433,7 @@ async function request(kind,value){
     const result=await call('ask',{job})
     if(stopRequested)return
     const n=commit(t,job,result,ref)
+    if(kind==='capture')inputHistory.clear()
     answered=true
     $('#progress').textContent='正在保存回答'
     clearInterval(elapsedTimer)
@@ -412,11 +453,14 @@ async function request(kind,value){
       if(excerpt)excerpt.scrollIntoView({block:'nearest'})
     }
   }finally{
+    const stopped=stopRequested
     $('[data-act=stop]').disabled=false
     working(false)
     if(!answered){
       render()
       if(kind==='ask'&&!panel)resume()
+      if(kind==='capture'&&!panel)source.focus({preventScroll:true})
+      if(stopped)toast(kind==='ask'?'已停止，问题已放回草稿。':'已停止，原文已保留。')
     }
     if(!changing&&!$('#modal').open){
       await store()
@@ -521,7 +565,7 @@ function settings(initial='models'){
     <select id="format"><option value="json">JSON 对象</option><option value="schema">JSON Schema（支持结构化输出的模型）</option><option value="text">依照提示词返回 JSON</option></select>
     <p>密钥与历史由当前 Windows 账户加密保存。测试连接只发送公开例句。</p>
     ${btn('test','测试连接','outline')}<span id="test-result"></span>
-    <details><summary>关于句读</summary><p>Windows 桌面阅读器 1.6.1 · Pi AI 1.10.0<br>本机资料目录 %LOCALAPPDATA%\\JuDuReader\\data</p>
+    <details><summary>关于句读</summary><p>Windows 桌面阅读器 1.7.0 · Pi AI 1.10.0<br>本机资料目录 %LOCALAPPDATA%\\JuDuReader\\data</p>
     <pre id="licenses"></pre></details></fieldset></section>${shortcutFields()}`,'保存模型设置',()=>settingsPanel.submit(async()=>{
       config=await call('settings',{config:readSettings()})
       render()
@@ -548,6 +592,7 @@ async function switchTopic(next,index=-1){
     const target=index<0?next:await storage.open(library[index])
     t=target;library=rows
     await store(true)
+    inputHistory.clear()
     mode=openMode(t)
     closeSide()
     folded=!!t.view?.folded;focus=false
@@ -568,11 +613,12 @@ function showKeys(pickup,toggle,snip){
   const missing=[]
   const enabled=[]
   for(const [key,active,name] of [[prefs.pickup,pickup,'拾取选中文字'],[prefs.toggle,toggle,'唤出或收起'],[prefs.snip,snip,'截图']]){
-    if(active)enabled.push(format(key)+' '+name+'。')
+    if(active)enabled.push('<span>'+name+'</span><kbd>'+esc(format(key))+'</kbd>')
     else if(key)missing.push(name)
   }
   const warning=missing.length?missing.join('、')+'快捷键未生效，请在设置中检查。':''
-  $('#keys').textContent=warning+enabled.join('')+'也可直接粘贴文字或图片。'
+  $('#keys').innerHTML=(warning?'<strong>'+esc(warning)+'</strong>':'')+enabled.join('')+
+    (enabled.length?'':'<span>可直接粘贴文字或图片。</span>')
   $('#take-snip').title=snip?'截图 · '+format(prefs.snip):'截图，拖动选择区域'
   const settingsButton=$('#bar [data-act=settings]')
   settingsButton.classList.toggle('key-warning',!!warning)
@@ -618,12 +664,19 @@ async function acquireImage(op){
     previewImage(value)
   }finally{acquiring=false}
 }
-async function action(d){
+async function action(d,trigger){
   const act=d.act
   if(act!=='more')more(false)
+  if(act==='dismiss-notice')return warn('')
   if(act==='dismiss'){$('#modal').close();return}
   if(act==='maximize'){drawer.settle();return call('maximize')}
-  if(act==='stop'){stopRequested=true;return call('cancel')}
+  if(act==='stop'){
+    stopRequested=true
+    $('[data-act=stop]').disabled=true
+    clearInterval(elapsedTimer)
+    $('#progress').textContent='正在停止…'
+    return call('cancel')
+  }
   if(act==='mini'||act==='tray'){
     if($('#chooser').open)$('#chooser').close()
     drawer.settle()
@@ -659,7 +712,9 @@ async function action(d){
     case 'read-original':return read(byId(t,d.id))
     case 'dismiss-term':{
       dismissTerm(t)
-      return read(active(),{push:false})
+      renderTerm()
+      if(draft(t).text)resume()
+      return
     }
     case 'field-menu':case 'skill-menu':return openPicker(act==='field-menu')
     case 'sources':return attachDialog(t,mode,dialog,call,store,fail)
@@ -709,22 +764,34 @@ async function action(d){
     case 'pickup':return showCapture(t.input)
     case 'cancel-pick':return read(active())
     case 'paste':case 'snip':return acquireImage(act)
-    case 'clear':return showCapture('')
+    case 'clear':return replaceInput('')
+    case 'undo-input':{
+      const {before,cursor,scroll}=inputHistory.restore(t)
+      showCapture(before)
+      source.setSelectionRange(cursor,cursor)
+      source.scrollTop=scroll
+      return
+    }
     case 'explain':return request('capture',t.input)
     case 'suggest': {
       const value=active().suggestions[Number(d.index)]
+      if(draft(t).text)return resume()
+      if(value.length>textInput.maxLength)throw Error('这个建议问题过长，请直接输入你的问题。')
       textInput.value=value
       draft(t).text=value
       draft(t).pos=value.length
-      return request('ask',value)
+      sync();resume();deferStore()
+      return
     }
     case 'term':{
       const src=byId(t,d.source)
       const n=src.terms[Number(d.index)]
-      if(active()?.type==='term'&&active().sourceId===src.id&&active().word===n.word)return action({act:'dismiss-term'})
+      const owner=trigger?.closest('#lens')?byId(t,panel.id):active()
+      const article=articleFor(t,owner)
+      if(active()?.type==='term'&&active().parent===article.id&&active().word===n.word)return action({act:'dismiss-term'})
       const count=t.nodes.length
-      openTerm(t,src,n)
-      read(active(),{push:false})
+      openTerm(t,src,n,article)
+      renderTerm(trigger)
       if(t.nodes.length!==count)await learn(src.field,active())
       return
     }
@@ -761,7 +828,14 @@ async function action(d){
       filterRecords()
       return
     case 'preview':return openSide('preview',d.id,true)
-    case 'lens-back':panel=panelStack.pop();return repaintSide()
+    case 'lens-back':{
+      const previous=panelStack.pop()
+      if(!previous)return closeSide()
+      panel=previous
+      await repaintSide()
+      if(panel===previous&&panel.query)$('#find')?.focus({preventScroll:true})
+      return
+    }
     case 'close':closeSide();if(active()&&draft(t).text)resume();return
     case 'continue':return read(byId(t,panel.id),{editing:true})
     case 'back':visit(t,t.trail.pop(),false);return read(active(),{push:false,editing:true})
@@ -807,13 +881,24 @@ async function action(d){
 }
 
 document.addEventListener('pointerdown',e=>{
+  if(e.target.closest('#explain-selected'))e.preventDefault()
   if(!$('#more-menu').hidden&&!e.target.closest('#more,#more-menu'))more(false)
 })
 document.addEventListener('paste',e=>{
   if($('#modal').open||$('#chooser').open||!e.clipboardData)return
-  if(![...e.clipboardData.items].some(item=>item.kind==='file'&&item.type.startsWith('image/')))return
-  e.preventDefault()
-  acquireImage('paste-image').catch(fail)
+  if([...e.clipboardData.items].some(item=>item.kind==='file'&&item.type.startsWith('image/'))){
+    e.preventDefault()
+    acquireImage('paste-image').catch(fail)
+    return
+  }
+  if(e.target===source||e.target===textInput){
+    const {value,selectionStart,selectionEnd}=e.target
+    const size=pasteLength(value,selectionStart,selectionEnd,e.clipboardData.getData('text/plain'))
+    if(size>e.target.maxLength){
+      e.preventDefault()
+      warn('粘贴后超出 '+(size-e.target.maxLength)+' 个字符。已保留当前输入，请缩短文字或分次拾取。')
+    }
+  }
 })
 document.addEventListener('focusin',e=>{
   if(!$('#more-menu').hidden&&!e.target.closest('#more,#more-menu'))more(false)
@@ -826,7 +911,7 @@ document.addEventListener('click',e=>{
     return
   }
   const el=e.target.closest('[data-act],[data-preview]')
-  if(el)action({...el.dataset,tab:!!el.closest('.modes')}).catch(fail)
+  if(el)action({...el.dataset,tab:!!el.closest('.modes')},el).catch(fail)
 })
 $('#composer').addEventListener('submit',e=>{e.preventDefault();request('ask',textInput.value).catch(fail)})
 $('#modal').addEventListener('submit',async e=>{
@@ -847,7 +932,7 @@ document.addEventListener('input',e=>{
   const input=e.target
   if(input===textInput){
     draft(t).text=input.value;draft(t).pos=input.selectionStart;sync();deferStore()
-  }else if(input===source){t.input=input.value;inputChanged();deferStore()}
+  }else if(input===source){inputHistory.clear();t.input=input.value;inputChanged();deferStore()}
   else if(input.id==='field'||input.id==='custom'){
     const custom=$('#field').value==='自定义'
     $('#custom').hidden=!custom
@@ -884,6 +969,11 @@ document.addEventListener('input',e=>{
 textInput.addEventListener('blur',()=>{if(active())draft(t).pos=textInput.selectionStart})
 document.addEventListener('keydown',e=>{
   if(e.isComposing||e.keyCode===229||$('#modal').open||$('#chooser').open)return
+  if(e.target===source&&e.ctrlKey&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='z'&&inputHistory.available(t)){
+    e.preventDefault()
+    action({act:'undo-input'}).catch(fail)
+    return
+  }
   if(e.key==='ArrowDown'&&e.target.matches('#field,#skill,#ask-skill')){
     e.preventDefault();e.target.click();return
   }
@@ -898,14 +988,34 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){
     e.preventDefault()
     if(!$('#more-menu').hidden){more(false);$('#more').focus();return}
+    if(!$('#explain-selected').hidden){$('#explain-selected').hidden=true;return}
+    if((e.target.id==='find'||e.target.id==='topic-search')&&e.target.value){
+      e.target.value=''
+      e.target.dispatchEvent(new Event('input',{bubbles:true}))
+      return
+    }
+    if(panelStack.length){action({act:'lens-back'}).catch(fail);return}
     const back=mode==='capture'&&active()?'cancel-pick':!busy&&active()?.type==='term'?'dismiss-term':'mini'
     action({act:panel?'close':back}).catch(fail)
+  }
+  if(e.target.id==='find'&&(e.key==='Enter'||e.key==='ArrowDown')){
+    e.preventDefault()
+    clearTimeout(filterTimer)
+    filterRecords()
+    const row=$('#results .item')||$('#results .clusterhead')
+    if(e.key==='Enter')row?.click()
+    else row?.focus()
+    return
   }
   if(e.key==='Enter'){
     if(e.target===source&&e.ctrlKey){e.preventDefault();action({act:'explain'}).catch(fail)}
     if(e.target===textInput&&!e.shiftKey){e.preventDefault();request('ask',textInput.value).catch(fail)}
     if(e.target.matches('[data-preview]'))action(e.target.dataset).catch(fail)
   }
+})
+document.addEventListener('scroll',()=>{$('#explain-selected').hidden=true},true)
+document.addEventListener('selectionchange',()=>{
+  if(getSelection().isCollapsed)$('#explain-selected').hidden=true
 })
 document.addEventListener('pointerup',e=>{
   const popup=$('#explain-selected')

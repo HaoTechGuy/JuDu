@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
@@ -6,36 +7,44 @@ using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Windows.Forms;
+using System.Web.Script.Serialization;
 using Microsoft.Web.WebView2.Core;
 
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: AssemblyTitle("句读")]
 [assembly: AssemblyProduct("句读桌面阅读器")]
-[assembly: AssemblyVersion("1.6.1.0")]
-[assembly: AssemblyFileVersion("1.6.1.0")]
-[assembly: AssemblyInformationalVersion("1.6.1")]
+[assembly: AssemblyVersion("1.7.0.0")]
+[assembly: AssemblyFileVersion("1.7.0.0")]
+[assembly: AssemblyInformationalVersion("1.7.0")]
 namespace JuDu {
     internal static class Boot {
+        static string Digest(HashAlgorithm hash,Stream data){
+            return BitConverter.ToString(hash.ComputeHash(data)).Replace("-","");
+        }
+        static bool Matches(string path,string expected,HashAlgorithm hash){
+            if(!File.Exists(path))return false;
+            using(var disk=File.OpenRead(path))return Digest(hash,disk)==expected;
+        }
         internal static string ExtractFiles(string root,string archive,string folder) {
-            using(var s=Assembly.GetExecutingAssembly().GetManifestResourceStream(archive))
-            using(var hash=SHA256.Create()) {
-                string id=BitConverter.ToString(hash.ComputeHash(s)).Replace("-","").Substring(0,20);
+            var assembly=Assembly.GetExecutingAssembly();
+            using(var manifest=assembly.GetManifestResourceStream(archive+".json"))
+            using(var hash=new SHA256Cng()) {
+                string id=Digest(hash,manifest).Substring(0,20);
+                manifest.Position=0;
+                Dictionary<string,string> hashes;
+                using(var reader=new StreamReader(manifest))
+                    hashes=new JavaScriptSerializer().Deserialize<Dictionary<string,string>>(reader.ReadToEnd());
                 string dir=Path.Combine(root,folder,id);
-                Directory.CreateDirectory(dir);
-                s.Position=0;
-                using(var zip=new ZipArchive(s,ZipArchiveMode.Read)) {
+                using(var zip=new ZipArchive(assembly.GetManifestResourceStream(archive),ZipArchiveMode.Read)) {
                     foreach(var entry in zip.Entries) {
+                        if(String.IsNullOrEmpty(entry.Name))continue;
                         var path=Path.GetFullPath(Path.Combine(dir,entry.FullName));
                         if(!path.StartsWith(dir+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))throw new InvalidDataException();
-                        if(String.IsNullOrEmpty(entry.Name))continue;
+                        string expected=hashes[entry.FullName];
+                        if(Matches(path,expected,hash))continue;
                         Directory.CreateDirectory(Path.GetDirectoryName(path));
-                        if(File.Exists(path)) {
-                            using(var disk=File.OpenRead(path))
-                            using(var source=entry.Open()){
-                                if(BitConverter.ToString(hash.ComputeHash(disk))==BitConverter.ToString(hash.ComputeHash(source)))continue;
-                            }
-                        }
                         entry.ExtractToFile(path,true);
+                        if(!Matches(path,expected,hash))throw new InvalidDataException("本机组件校验失败 "+entry.Name);
                     }
                 }
                 return dir;

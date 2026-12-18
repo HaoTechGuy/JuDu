@@ -8,6 +8,9 @@ namespace JuDu {
     internal static partial class DesktopTest {
         static async Task CheckOffline(ReaderWindow w){
             await Until(()=>Task.FromResult(w.Ready&&w.FlushOnClose),25,"启动断网测试");
+            await EnterText(w,"#source","光通过透镜。");
+            await Js(w,"click('[data-act=explain]');click('[data-act=stop]');return true;");
+            await Wait(w,"q('#activity').hidden&&q('#status').textContent.includes('已停止')&&q('#source').value==='光通过透镜。'");
             await Js(w,"q('#source').value='光通过透镜。';q('#source').dispatchEvent(new Event('input',{bubbles:true}));click('[data-act=explain]');click('[data-act=tray]');return true;");
             await Until(()=>Task.FromResult(w.IsTray),5,"请求中隐藏到托盘");
             await Until(()=>Task.FromResult(w.Browser==null),24,"请求结束后释放阅读控件");
@@ -16,7 +19,9 @@ namespace JuDu {
             await Until(async()=>await Js(w,"return q('#source').value==='光通过透镜。' && !q('[data-act=explain]').disabled && q('#activity').hidden;")=="true",6,"恢复输入");
             await Click(w,"[data-act=explain]");
             await Until(async()=>await Js(w,"return !q('#notice').hidden&&q('#activity').hidden&&q('#source').value==='光通过透镜。'&&!q('[data-act=explain]').disabled;")=="true",15,"连接失败保留输入");
-            Console.WriteLine("真实连接失败、保留原文、后台请求结束后释放界面和恢复均通过");
+            await Click(w,"#notice [data-act=dismiss-notice]");
+            await Wait(w,"q('#notice').hidden&&q('#source').value==='光通过透镜。'");
+            Console.WriteLine("主动停止、真实连接失败、保留原文、后台请求结束后释放界面和恢复均通过");
         }
         static async Task Review(ReaderWindow w){
             var failures=new List<string>();

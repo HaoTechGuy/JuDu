@@ -18,10 +18,12 @@ function index(t){
     if(n.type==='source'){
       data.captures.push(n)
       data.groups.set(n.id,[])
-      data.terms.set(n.id,new Map())
     }
     if(n.sourceId)data.groups.get(n.sourceId).push(n)
-    if(n.type==='term')data.terms.get(n.sourceId).set(n.word,n)
+    if(n.type==='term'){
+      if(!data.terms.has(n.parent))data.terms.set(n.parent,new Map())
+      data.terms.get(n.parent).set(n.word,n)
+    }
     if(n.parent){
       if(!data.children.has(n.parent))data.children.set(n.parent,[])
       data.children.get(n.parent).push(n)
@@ -112,23 +114,24 @@ export function commit(t,job,result,ref){
   visit(t,id)
   return n
 }
-export function openTerm(t,src,term) {
+export function openTerm(t,src,term,article=src) {
   const previous=byId(t,t.active)
-  let n=index(t).terms.get(src.id).get(term.word)
+  const origin=articleFor(t,article)
+  if(sourceOf(t,origin)!==src)throw Error('术语与当前原文不匹配。')
+  let n=index(t).terms.get(origin.id)?.get(term.word)
   if(!n){
     const word=term.word
-    n={type:'term',id:'n'+t.nodes.length,parent:src.id,sourceId:src.id,word,label:clip(word,14),title:word,
+    n={type:'term',id:'n'+t.nodes.length,parent:origin.id,sourceId:src.id,word,label:clip(word,14),title:word,
       english:term.english,text:term.definition,key:term.role,relation:'解释术语',time:Date.now(),
       suggestions:['能用一个例子说明“'+word+'”吗？','这里为什么会用到“'+word+'”？']}
+    if(origin.attachments)n.attachments=origin.attachments
     t.nodes.push(n)
   }
-  visit(t,n.id,previous?.type!=='term'||previous.sourceId!==src.id)
+  visit(t,n.id,previous?.type!=='term'||previous.parent!==origin.id)
 }
 export function articleFor(t,n){
   if(n.type!=='term')return n
-  const previous=byId(t,t.trail.at(-1))
-  if(previous?.type==='question'&&previous.sourceId===n.sourceId)return previous
-  return sourceOf(t,n)
+  return byId(t,n.parent)
 }
 export function dismissTerm(t){
   const n=byId(t,t.active)

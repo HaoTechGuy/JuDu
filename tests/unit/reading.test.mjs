@@ -4,6 +4,31 @@ import {openMode,appendDefinition} from '../../web/reading.js'
 import {hydrate,journal} from '../../web/storage.js'
 import {topic} from '../../web/scene.js'
 import {ease} from '../../web/motion.js'
+import {CaptureHistory,joinSelection,pasteLength} from '../../web/capture.js'
+
+test('连续拾取保留原始缩进和已有换行',()=>{
+  assert.equal(joinSelection('第一行','  第二行'),'第一行\n  第二行')
+  assert.equal(joinSelection('第一行\n','第二行'),'第一行\n第二行')
+  assert.equal(joinSelection('第一行','\n第二行'),'第一行\n第二行')
+})
+test('粘贴长度包含替换选区并按输入框规则计算换行',()=>{
+  assert.equal(pasteLength('梯度下降',2,4,'\r\n更新'),5)
+  assert.equal(pasteLength('a'.repeat(6000),0,2,'换行'),6000)
+  assert.equal(pasteLength('a'.repeat(6000),2,2,'值'),6001)
+})
+test('撤销只作用于同一主题中未继续编辑的输入',()=>{
+  const state=new CaptureHistory()
+  const current=topic()
+  current.input='光通过透镜。'
+  state.save(current,'',2,5)
+  current.input=''
+  assert(!state.available(topic()))
+  assert.deepEqual(state.restore(current),{topic:current,before:'光通过透镜。',after:'',cursor:2,scroll:5})
+  assert(!state.available(current))
+  state.save(current,'新输入',0,0)
+  current.input='新输入已有修改'
+  assert.throws(()=>state.restore(current),/已更改/)
+})
 
 test('选词给已有草稿追加一行，完整保留问题及原有换行',()=>{
   const text='梯度和方向有什么关系？\n'

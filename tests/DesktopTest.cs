@@ -11,7 +11,7 @@ namespace JuDu {
         static string root,dir;
         static bool migration,badge,switching,drawer,review,offline,online,maximize,readingTools,lookup,sizing,interaction,appearance,profile;
         static int result=1;
-        static bool pictureTest,regionTest,imageDraft,localOnly,sources,hotkeys,settingsLayout;
+        static bool pictureTest,regionTest,imageDraft,localOnly,sources,hotkeys,settingsLayout,readingSpeed,readingFlow;
         [STAThread]
         static int Main(string[] args){
             Console.OutputEncoding=new System.Text.UTF8Encoding(false);
@@ -21,6 +21,7 @@ namespace JuDu {
             if(args.Length==1&&args[0]=="--selection")return CheckSelections();
             root=Path.GetFullPath(Path.Combine("obj","desktop-"+Guid.NewGuid().ToString("N")));
             dir=Boot.Extract(root);
+            if(args.Length==1&&args[0]=="--resource-speed")return CheckResourceSpeed();
             if(args.Length==1&&args[0]=="--shortcut-registration")return CheckRegistration();
             if(args.Length==1&&args[0]=="--accuracy"){
                 CheckAccuracy().GetAwaiter().GetResult();
@@ -46,7 +47,9 @@ namespace JuDu {
             sources=args.Length==2&&args[0]=="--sources";
             hotkeys=args.Length==1&&args[0]=="--shortcuts";
             settingsLayout=args.Length==1&&args[0]=="--settings-layout";
-            if(interaction||appearance||profile||imageDraft||sources){
+            readingSpeed=args.Length==2&&args[0]=="--reading-speed";
+            readingFlow=args.Length==2&&args[0]=="--reading-flow";
+            if(interaction||appearance||profile||imageDraft||sources||readingSpeed||readingFlow){
                 var folder=Path.Combine(root,"data","v2");
                 Directory.CreateDirectory(folder);
                 File.Copy(args[1],Path.Combine(folder,"workspace.dat"));
@@ -103,6 +106,8 @@ namespace JuDu {
                         else if(sources)await CheckSources(win);
                         else if(hotkeys)await CheckShortcuts(win);
                         else if(settingsLayout)await CheckSettingsLayout(win);
+                        else if(readingSpeed)await CheckReadingSpeed(win);
+                        else if(readingFlow)await CheckReadingFlow(win);
                         else if(regionTest)await CheckRegion(win);
                         else if(appearance)await CheckAppearance(win);
                         else if(profile)await CheckProfile(win);

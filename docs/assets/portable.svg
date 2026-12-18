@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 184 54" width="184" height="54" role="img" aria-labelledby="title">
-  <title id="title">下载便携版，ZIP，38.48 MiB</title>
+  <title id="title">下载便携版，ZIP，38.50 MiB</title>
   <rect x=".5" y=".5" width="183" height="53" rx="11" fill="#eaf5f0" stroke="#98c6b5"/>
   <g fill="none" stroke="#116b57" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9">
     <path d="M24 14h14q3 0 3 3v20q0 3-3 3H24q-3 0-3-3V17q0-3 3-3Z"/>
@@ -8,6 +8,6 @@
   </g>
   <g font-family="Microsoft YaHei UI,PingFang SC,Noto Sans CJK SC,system-ui,sans-serif">
     <text x="57" y="24" font-size="16" font-weight="700" fill="#0a4c41">下载便携版</text>
-    <text x="57" y="42" font-size="12" font-weight="500" fill="#326557">ZIP &#160;·&#160; 38.48 MiB</text>
+    <text x="57" y="42" font-size="12" font-weight="500" fill="#326557">ZIP &#160;·&#160; 38.50 MiB</text>
   </g>
 </svg>

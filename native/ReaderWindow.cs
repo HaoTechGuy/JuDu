@@ -434,7 +434,8 @@ namespace JuDu {
                 }
                 Send(new {id=r.id,value});
             } catch(Exception err) {
-                Send(new {id=r.id,error=err.GetBaseException().Message});
+                var reason=err.GetBaseException();
+                Send(new {id=r.id,error=reason.Message,canceled=reason is OperationCanceledException});
             }
         }
         int pickupTicket;

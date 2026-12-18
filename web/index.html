@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="./profile.css">
 <link rel="stylesheet" href="./picture.css">
 <link rel="stylesheet" href="./settings.css">
+<link rel="stylesheet" href="./interaction.css">
 </head>
 <body>
 <main id="layout" data-state="shut">
@@ -32,16 +33,16 @@
       <button class="square" data-act="maximize" title="最大化" aria-label="最大化"><i data-lucide="square"></i></button>
       <button class="square" data-act="tray" title="隐藏到系统托盘，右键托盘图标可退出" aria-label="隐藏到系统托盘"><i data-lucide="x"></i></button>
     </header>
-    <div id="notice" role="alert" hidden></div>
+    <div id="notice" role="alert" hidden><span></span><button class="square" data-act="dismiss-notice" title="关闭提示" aria-label="关闭提示"><i data-lucide="x"></i></button></div>
     <section id="capture" hidden>
-      <div class="line"><b id="pick-label"></b><span class="spacer"></span><button class="simple" id="capture-profile" data-act="profile">阅读画像</button><button class="plain" data-act="cancel-pick">返回阅读</button></div>
+      <div class="line"><b id="pick-label"></b><span class="spacer"></span><button class="simple" id="undo-input" data-act="undo-input" hidden title="撤销上次操作（Ctrl + Z）">撤销</button><button class="simple" id="capture-profile" data-act="profile">阅读画像</button><button class="plain" data-act="cancel-pick">返回阅读</button></div>
       <div class="fieldline">
         <div><label for="field">阅读领域</label><button id="field" data-act="field-menu" class="picker" aria-haspopup="dialog" aria-expanded="false" aria-controls="chooser"></button></div>
         <div><label for="skill">阅读 Skill</label><button id="skill" data-act="skill-menu" class="picker" aria-haspopup="dialog" aria-expanded="false" aria-controls="chooser"></button></div>
         <input type="text" id="custom" maxlength="40" placeholder="填写领域" aria-label="自定义领域" hidden>
       </div>
       <div class="box">
-        <textarea id="source" placeholder="输入或粘贴一句话，也可以是一整段…" maxlength="6000" aria-label="原文"></textarea>
+        <textarea id="source" placeholder="输入或粘贴原文，按 Ctrl + Enter 解读…" maxlength="6000" aria-label="原文"></textarea>
         <div class="line">
           <button data-act="paste" class="simple"><i data-lucide="clipboard-paste"></i>粘贴</button>
           <button data-act="snip" id="take-snip" class="simple"><i data-lucide="scan"></i>截图</button>
