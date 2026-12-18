@@ -24,10 +24,12 @@ function display(value){
   return value?value.split('+').map(key=>'<kbd>'+esc(key)+'</kbd>').join('<span>+</span>'):'点击设置'
 }
 
-export function bindSettings({prefs,call,fail,initial,onSaved}){
+export function bindSettings({prefs,call,fail,initial,onSaved,saveSearch}){
   const submit=$('#task [type=submit]')
   const models=$('#model-settings')
   const shortcuts=$('#key-settings')
+  const search=$('#search-settings')
+  let searchChanged=false
   const buttons=keys.map(key=>$('#pref-'+key))
   const tabs=[...$('#settings-tabs').querySelectorAll('button')]
   let values=keys.map(key=>prefs[key])
@@ -79,15 +81,17 @@ export function bindSettings({prefs,call,fail,initial,onSaved}){
     stop()
     const active=name==='keys'
     shortcuts.hidden=!active
-    $('#model-page').hidden=models.disabled=active
+    search.hidden=name!=='search'
+    $('#model-page').hidden=models.disabled=name!=='models'
     for(const tab of tabs)tab.setAttribute('aria-pressed',String(tab.dataset.page===name))
     $('#dialog-error').hidden=true
-    submit.textContent=active?'保存快捷键':'保存模型设置'
+    submit.textContent=active?'保存快捷键':name==='search'?'保存搜索设置':'保存模型设置'
     submit.disabled=false
     if(active)check().catch(fail)
   }
   for(const tab of tabs)tab.onclick=()=>page(tab.dataset.page)
   models.addEventListener('input',()=>{modelChanged=true})
+  search.addEventListener('input',()=>{searchChanged=true})
   buttons.forEach((button,j)=>{
     button.onclick=()=>{
       if(saving)return
@@ -122,9 +126,17 @@ export function bindSettings({prefs,call,fail,initial,onSaved}){
       draw()
     },
     async submit(saveModel){
+      if(!search.hidden){
+        await saveSearch()
+        searchChanged=false
+        if(modelChanged){page('models');return false}
+        if(changed()){page('keys');return false}
+        return true
+      }
       if(shortcuts.hidden){
         await saveModel()
         modelChanged=false
+        if(searchChanged){page('search');return false}
         if(changed()){page('keys');return false}
         return true
       }
@@ -137,6 +149,7 @@ export function bindSettings({prefs,call,fail,initial,onSaved}){
         if(errors.some(Boolean))return false
         prefs=result.prefs
         onSaved(result)
+        if(searchChanged){page('search');return false}
         if(modelChanged){page('models');return false}
         return true
       }finally{saving=false;draw()}

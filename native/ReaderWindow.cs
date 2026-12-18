@@ -102,7 +102,7 @@ namespace JuDu {
             Tray.State(mode);
         }
         object Presentation(){
-            return new {side=Side,main=fitClient?ClientSize.Width:drawer.ReaderWidth,
+            return new {side=Side,height=ClientSize.Height,main=fitClient?ClientSize.Width:drawer.ReaderWidth,
                 extent=fitClient?0:drawer.Extent,rounded=WindowFrame.Rounded,expanded=fitClient,maximized=zoomed};
         }
         // 动画期间只平移已有浏览器表面，正文不必逐帧换行或重新绘制。
@@ -347,13 +347,14 @@ namespace JuDu {
                     case "load":
                         var current=await Task.Run(()=>Storage.Current());
                         value=new {workspace=current,state=current==null?service.Read("library"):null,
-                            plan=Presentation(),prefs,config=service.Config.View(),pickup=PickupKey,toggle=WindowKey,snip=shortcuts.Snip,
+                            plan=Presentation(),prefs,config=service.Config.View(),search=service.SearchConfig.View(),pickup=PickupKey,toggle=WindowKey,snip=shortcuts.Snip,
                             skills=service.Read("skills-v1"),readerProfile=service.Read("reading-profile-v1")};
                         break;
                     case "input-state":value=await Task.Run(()=>Storage.Journal());break;
                     case "preserve-input":Storage.PreserveInput();break;
                     case "ready":
                         loaded=FlushOnClose=true;
+                        TellPage();
                         RequestFrame();
                         break;
                     case "frame":RevealFrame(r.epoch);return;
@@ -397,7 +398,10 @@ namespace JuDu {
                         service.Save("skills-v1",r.text);
                         break;
                     case "lookup":value=await Sources.Search(r.name,r.text);break;
-                    case "open-source":Sources.Open(r.text);break;
+                    case "web-search":value=await service.SearchWeb(r.text);break;
+                    case "search-settings":value=service.ConfigureSearch(r.name,r.text,r.flag);break;
+                    case "stop-search":service.CancelSearch();break;
+                    case "open-source":Sources.Open(r.text,r.name);break;
                     case "test":value=await service.Ask(new {kind="test"},r.config.Prepare(service.Config));break;
                     case "models":value=await service.Ask(new {kind="models"},r.config.Prepare(service.Config,true));break;
                     case "keys":

@@ -46,6 +46,9 @@ namespace JuDu {
                 await Click(w,"#model-settings details:last-of-type summary");
                 await Wait(w,"q('#licenses').closest('details').open&&q('#licenses').offsetHeight>0");
                 await CheckSettingsPage(w,"关于句读");
+                await Click(w,"[data-page=search]");
+                await Wait(w,"!q('#search-settings').hidden&&q('#search-provider').value==='parallel'&&!q('#search-token').value&&q('#model-settings').disabled");
+                await CheckSettingsPage(w,"网页搜索");
                 await Click(w,"[data-page=keys]");
                 await Wait(w,"!q('#key-settings').hidden&&!q('#check-keys').disabled");
                 await CheckSettingsPage(w,"快捷键");

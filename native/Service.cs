@@ -73,20 +73,24 @@ namespace JuDu {
     internal sealed class Service : IDisposable {
         public static readonly JavaScriptSerializer Json=new JavaScriptSerializer {MaxJsonLength=64000000,RecursionLimit=128};
         private static readonly UTF8Encoding Utf8=new UTF8Encoding(false);
-        readonly string data, worker;
+        readonly string data, worker, searchWorker;
         readonly Lazy<Task<string>> recognition;
         public Options Config;
+        public SearchPreferences SearchConfig {get;private set;}
         public readonly Vault Storage;
         Process running;
-        bool canceled,preparing;
+        bool canceled,preparing,searching;
         public Service(string root,string dir){
             data=Path.Combine(root,"data");
             Directory.CreateDirectory(data);
             Storage=new Vault(root);
             worker=Path.Combine(dir,"reader.mjs");
+            searchWorker=Path.Combine(dir,"search.mjs");
             recognition=new Lazy<Task<string>>(()=>Task.Run(()=>Path.Combine(Boot.ExtractFiles(root,"ocr.zip","ocr"),"ocr.cjs")));
             var saved=Read("settings-v2")??Read("settings");
             Config=saved==null?new Options():Json.Deserialize<Options>(saved);
+            var search=Read("web-search-v1");
+            SearchConfig=search==null?new SearchPreferences():Json.Deserialize<SearchPreferences>(search);
         }
         public string Read(string name) {
             var path=Path.Combine(data,name+".dat");
@@ -124,6 +128,24 @@ namespace JuDu {
             var input=Utf8.GetBytes(Json.Serialize(new {job,config=new {@base=config.url,config.model,config.vision,config.env,config.json,config.schema,config.token}}));
             return Execute(worker,input,config);
         }
+        public object ConfigureSearch(string provider,string token,bool clear){
+            var next=SearchConfig.Change(provider,token,clear);
+            Save("web-search-v1",Json.Serialize(next));
+            SearchConfig=next;
+            return next.View();
+        }
+        public async Task<object> SearchWeb(string input){
+            if(String.IsNullOrWhiteSpace(input)||input.Length>100)throw new ArgumentException("请填写 100 个字符以内的搜索词。");
+            if(Busy)throw new InvalidOperationException("请等待当前请求结束。");
+            searching=true;
+            try{
+                var config=SearchConfig;
+                var request=Utf8.GetBytes(Json.Serialize(new {query=input.Trim(),provider=config.provider,token=config.SelectedKey()}));
+                var result=await Execute(searchWorker,request,null);
+                return Sources.WebResults(result,config.provider);
+            }finally{searching=false;}
+        }
+        public void CancelSearch(){if(searching)Cancel();}
         public async Task<object> Recognize(ReadingImage image){
             if(Busy)throw new InvalidOperationException("请等待当前请求结束。");
             preparing=true;
@@ -143,7 +165,8 @@ namespace JuDu {
             string node=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"nodejs","node.exe");
             if(!File.Exists(node))throw new FileNotFoundException("便携版需要 Node.js 24.5 以上版本，也可以使用自带运行组件的安装包。");
 #endif
-            bool ocr=config==null;
+            bool web=script==searchWorker;
+            bool ocr=config==null&&!web;
             var start=new ProcessStartInfo(node,(ocr?"":"--use-env-proxy --use-system-ca ")+"\""+script+"\""){
                 WorkingDirectory=Path.GetDirectoryName(script),UseShellExecute=false,CreateNoWindow=true,
                 RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,
@@ -156,7 +179,7 @@ namespace JuDu {
                 var val=Environment.GetEnvironmentVariable(key);
                 if(!String.IsNullOrEmpty(val))start.EnvironmentVariables[key]=val;
             }
-            if(!ocr&&config.env) {
+            if(config!=null&&config.env) {
                 var name=config.url==Options.Lab?"DEEPINFER_API_KEY":"DEEPSEEK_API_KEY";
                 start.EnvironmentVariables[name]=Environment.GetEnvironmentVariable(name);
             }
@@ -168,8 +191,9 @@ namespace JuDu {
                     var errors=process.StandardError.ReadToEndAsync();
                     await process.StandardInput.BaseStream.WriteAsync(input,0,input.Length);
                     process.StandardInput.BaseStream.Close();
-                    if(await Task.WhenAny(output,Task.Delay(ocr?45000:135000))!=output) {
+                    if(await Task.WhenAny(output,Task.Delay(web?25000:ocr?45000:135000))!=output) {
                         Cancel();
+                        if(web)throw new TimeoutException("网页搜索超时，请稍后重试。");
                         if(ocr)throw new TimeoutException("本机识别超时，请缩小截图范围。");
                         throw new TimeoutException("等待模型超过 135 秒，已停止本次请求。原文和问题已保留。");
                     }
@@ -177,6 +201,7 @@ namespace JuDu {
                     await errors;
                     await Task.Run(()=>process.WaitForExit());
                     if(canceled)throw new OperationCanceledException("已停止本次请求。");
+                    if(web&&reply==null)throw new InvalidOperationException("网页搜索组件没有返回结果。");
                     if(ocr&&(reply==null||process.ExitCode!=0))throw new InvalidOperationException("增强取字失败，请检查安装是否完整，或选择 Windows 取字。");
                     if(reply==null)throw new InvalidOperationException("Pi 未返回内容，请检查运行环境。");
                     if(!String.IsNullOrEmpty(reply.error))throw new InvalidOperationException(reply.error);

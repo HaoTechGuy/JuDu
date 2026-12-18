@@ -91,6 +91,7 @@ export function commit(t,job,result,ref){
   const id='n'+t.nodes.length
   const n={...result,id,time:Date.now(),label:clip(result.label,15),skill:job.skill.name,
     materials:job.materials,attachments:job.attachments}
+  if(job.webSearch)n.webSearch=job.webSearch
   if(job.reader)n.personalized=true
   if(job.reader?.style==='核对证据')n.openEvidence=true
   if(job.reader?.style==='简明回答')n.compactNotes=true

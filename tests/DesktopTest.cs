@@ -11,7 +11,7 @@ namespace JuDu {
         static string root,dir;
         static bool migration,badge,switching,drawer,review,offline,online,maximize,readingTools,lookup,sizing,interaction,appearance,profile;
         static int result=1;
-        static bool pictureTest,regionTest,imageDraft,localOnly,sources,hotkeys,settingsLayout,readingSpeed,readingFlow,treeTest,inlineTest;
+        static bool pictureTest,regionTest,imageDraft,localOnly,sources,hotkeys,settingsLayout,readingSpeed,readingFlow,treeTest,inlineTest,webSearch,webHistory;
         [STAThread]
         static int Main(string[] args){
             Console.OutputEncoding=new System.Text.UTF8Encoding(false);
@@ -51,7 +51,9 @@ namespace JuDu {
             readingFlow=args.Length==2&&args[0]=="--reading-flow";
             treeTest=args.Length==2&&args[0]=="--tree";
             inlineTest=args.Length==1&&args[0]=="--inline";
-            if(interaction||appearance||profile||imageDraft||sources||readingSpeed||readingFlow||treeTest){
+            webSearch=args.Length==1&&args[0]=="--web-search";
+            webHistory=args.Length==2&&args[0]=="--web-history";
+            if(interaction||appearance||profile||imageDraft||sources||readingSpeed||readingFlow||treeTest||webHistory){
                 var folder=Path.Combine(root,"data","v2");
                 Directory.CreateDirectory(folder);
                 File.Copy(args[1],Path.Combine(folder,"workspace.dat"));
@@ -91,7 +93,7 @@ namespace JuDu {
                 settings.Save("preferences",Service.Json.Serialize(prefs));
                 if(pictureTest)settings.Configure(new Options{provider="custom",url="http://127.0.0.1:18274/v1",model="judu-vision",vision="judu-vision",env=false,schema=true});
                 if(offline)settings.Configure(new Options{provider="custom",url="http://127.0.0.1:0/v1",model="qwen-local",env=false});
-                if(readingTools||interaction||profile||inlineTest)settings.Configure(new Options{provider="custom",url="http://127.0.0.1:18273/v1",model="qwen-local",env=false,schema=true});
+                if(readingTools||interaction||profile||inlineTest||webSearch)settings.Configure(new Options{provider="custom",url="http://127.0.0.1:18273/v1",model="qwen-local",env=false,schema=true});
             }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
@@ -112,6 +114,8 @@ namespace JuDu {
                         else if(readingFlow)await CheckReadingFlow(win);
                         else if(treeTest)await CheckQuestionTree(win);
                         else if(inlineTest)await CheckInline(win);
+                        else if(webSearch)await CheckWebSearch(win);
+                        else if(webHistory)await CheckWebHistory(win);
                         else if(regionTest)await CheckRegion(win);
                         else if(appearance)await CheckAppearance(win);
                         else if(profile)await CheckProfile(win);

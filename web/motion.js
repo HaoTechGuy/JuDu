@@ -26,7 +26,18 @@ export function createDrawer(host,root,lens,reader) {
       lens.replaceChildren()
     }
   }
-  function place({side,main,extent,rounded}){
+  let pixels
+  function sizeSurface(){
+    if(!pixels)return
+    const ratio=window.devicePixelRatio
+    root.style.width=pixels.width/ratio+'px'
+    root.style.height=pixels.height/ratio+'px'
+  }
+  window.addEventListener('resize',sizeSurface)
+  function place({side,main,extent,height,rounded}){
+    // 直接使用窗口客户区的像素尺寸，保留非整数显示缩放下的小数部分。
+    pixels={width:main+extent,height}
+    sizeSurface()
     direction=side
     root.dataset.side=side
     document.documentElement.dataset.edge=rounded?'system':'line'

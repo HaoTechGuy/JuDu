@@ -87,9 +87,10 @@ namespace JuDu {
             menu.Items.Add("退出句读",null,(s,e)=>quit());
             ContextMenuStrip=menu;
         }
+        internal static int Inset(int size){return (int)Math.Round(size*.1d);}
         public Point AnchorPoint{
             get{
-                int pad=(int)Math.Round(Width*.1);
+                int pad=Inset(Width);
                 return new Point(Right-pad,Top+pad);
             }
         }
@@ -97,7 +98,7 @@ namespace JuDu {
             pressed=moved=hover=false;
             Location=anchor;
             int size=(int)Math.Round(64*GetDpiForWindow(Handle)/96d);
-            int inset=(int)Math.Round(size*.1d);
+            int inset=Inset(size);
             var area=Screen.FromPoint(new Point(anchor.X-1,anchor.Y+1)).WorkingArea;
             Bounds=new Rectangle(anchor.X-size+inset,anchor.Y-inset,size,size);
             Clamp(area);

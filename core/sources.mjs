@@ -44,3 +44,36 @@ export function allowedURL(value){
   const url=new URL(value)
   return url.protocol==='https:'&&sourceHosts.includes(url.hostname)&&!url.username&&!url.password&&!url.port&&!url.search&&!url.hash
 }
+
+export function webAddress(value){
+  if(typeof value!=='string'||value.length>2048||/[\\\s\p{Cc}]/u.test(value)||!URL.canParse(value))return null
+  const url=new URL(value)
+  const host=url.hostname
+  if(url.protocol!=='https:'||url.username||url.password||url.port||!host.includes('.')||
+    host.includes(':')||host.endsWith('.')||/^[\d.]+$/.test(host)||
+    /\.(?:local|localhost|lan|home|internal|invalid|test|example|onion|arpa)$/i.test(host))return null
+  url.hash=''
+  return url
+}
+
+export function appendWeb(job,rows,query){
+  const urls=new Set(job.materials.map(m=>m.url))
+  const sites=new Set()
+  const selected=[],extra=[]
+  for(const row of rows){
+    const url=webAddress(row.url)
+    if(!url||urls.has(url.href)||!row.title?.trim()||!row.text?.trim()||row.text.length>1600)continue
+    urls.add(url.href)
+    const site=url.hostname.replace(/^www\./,'')
+    if(sites.has(site)){extra.push(row);continue}
+    selected.push(row)
+    sites.add(site)
+    if(sites.size===3)break
+  }
+  const additions=[...selected,...extra].slice(0,3)
+  if(!additions.length)throw Error('搜索结果与已选材料重复，请修改搜索词或关闭联网。')
+  const count=job.attachments.length
+  job.materials=[...job.materials.slice(0,count),...additions,...job.materials.slice(count)]
+    .map((row,index)=>({...row,id:'R'+(index+1)}))
+  job.webSearch={query,count:additions.length}
+}

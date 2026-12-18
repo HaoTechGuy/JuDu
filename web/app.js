@@ -7,7 +7,8 @@ import {choose,editSkill,setPickers} from './chooser'
 import {shortcutFields,bindSettings} from './shortcuts'
 import {showCount,attachDialog} from './materials'
 import {customSkill} from '../core/skills.mjs'
-import {allowedURL} from '../core/sources.mjs'
+import {appendWeb} from '../core/sources.mjs'
+import {SearchControl,searchFields,visitSource,webResults} from './search'
 import {readProfile,record,personalHints,termEntry,markTerm,usableWord,trimProfile} from './profile'
 import {profileDialog} from './profile-view'
 import {appendReading,pictureDialog} from './picture'
@@ -81,8 +82,9 @@ roomy.addEventListener('change',placeSuggestions)
 placeSuggestions()
 const position=new ReadingPosition(source,$('#answer'),$('#synthesis'),textInput)
 const stream=new InlineAnswer()
+const online=new SearchControl()
 let filterTimer,elapsedTimer,stopRequested=false
-let received=0
+let received=0,stage=''
 async function typeset(scope){
   const areas=Array.from(scope.querySelectorAll('[data-formula]')).filter(el=>el.textContent.includes('\\'))
   if(!areas.length)return
@@ -196,8 +198,8 @@ host.addEventListener('message',({data})=>{
   const c=callbacks.get(data.id)
   if(!c)return
   callbacks.delete(data.id)
-  if(c.op==='ask'&&stopRequested&&data.canceled)c.resolve(null)
-  else if(data.error)c.reject(Error(data.error))
+  if((c.op==='ask'||c.op==='web-search')&&stopRequested&&data.canceled)c.resolve(null)
+  else if(data.error)c.reject(Error(data.error+(c.op==='web-search'&&busy?' 本次输入已保留，尚未发送给模型。':'')))
   else c.resolve(data.value)
 })
 function setField(){
@@ -234,6 +236,7 @@ function openPicker(field){
   })
 }
 function inputChanged(){
+  online.show(t,mode,busy)
   $('#length').textContent=source.value.length+' / 6000'
   $('[data-act="explain"]').disabled=busy||!source.value.trim()
   $('[data-act="clear"]').disabled=busy||!source.value
@@ -242,6 +245,7 @@ function inputChanged(){
 }
 function sync(){
   if(!active())return
+  online.show(t,mode,busy)
   const d=draft(t)
   $('#send').disabled=busy||!d.text.trim()
   $('#suggestions').hidden=!!d.text||busy
@@ -414,6 +418,7 @@ function more(open){
 function showCapture(text){
   closeSide()
   const replace=t.input!==text
+  if(replace&&t.input)online.clear(t)
   mode='capture'
   t.input=text
   warn('')
@@ -482,7 +487,8 @@ function working(flag,message,job){
   stopRequested=false
   received=0
   clearInterval(elapsedTimer)
-  $('#progress').textContent=message||''
+  stage=message||''
+  $('#progress').textContent=stage
   if(flag){
     more(false)
     $('#explain-selected').hidden=true
@@ -490,10 +496,11 @@ function working(flag,message,job){
     stream.start(job.kind,job.question)
     const start=performance.now()
     elapsedTimer=setInterval(()=>{
-      $('#progress').textContent=(received?'正在生成回答':message)+' · '+Math.floor((performance.now()-start)/1000)+' 秒'
+      $('#progress').textContent=(received?'正在生成回答':stage)+' · '+Math.floor((performance.now()-start)/1000)+' 秒'
     },1000)
   }else{
     $('#reader').classList.remove('generating')
+    $('#reader').classList.remove('searching')
     $('#activity').hidden=true
     $('#dock').hidden=mode==='capture'
     $('#partial').textContent=''
@@ -509,6 +516,7 @@ async function request(kind,value){
   if(busy||!value.trim())return
   if(kind==='capture'&&(!t.field.trim()||t.field==='自定义'))throw Error('请填写自定义领域。')
   if(!config.url||(!config.hasKey&&!config.env&&!['localhost','127.0.0.1','[::1]'].includes(new URL(config.url).hostname)))return settings()
+  const search=online.request()
   if(panel?.view!=='tree')closeSide()
   warn('')
   const ref=kind==='ask'?draft(t).ref:null
@@ -520,13 +528,23 @@ async function request(kind,value){
   const article=parent&&articleFor(t,parent)
   position.page=null
   let answered=false
-  working(true,kind==='ask'?'正在整理上下文':'正在解读原文',job)
+  $('#reader').classList.toggle('searching',!!search)
+  working(true,search?'正在搜索网页':kind==='ask'?'正在整理上下文':'正在解读原文',job)
   try{
     await store()
     if(stopRequested)return
+    if(search){
+      const results=await call('web-search',{text:search.query})
+      if(stopRequested)return
+      appendWeb(job,webResults(results),search.query)
+      $('#reader').classList.remove('searching')
+      stage='已添加 '+job.webSearch.count+' 份网页资料'
+      $('#progress').textContent=stage
+    }
     const result=await call('ask',{job})
     if(stopRequested)return
     const n=commit(t,job,result,ref)
+    search?.complete()
     const arrival=stream.complete(t,parent,article)
     if(kind==='capture')inputHistory.clear()
     answered=true
@@ -636,6 +654,7 @@ function settings(initial='models'){
   call('compact',{flag:false}).catch(fail)
   dialog('设置',`<div id="settings-tabs" role="group" aria-label="设置分类">
       <button type="button" data-page="models">${i('settings-2')}模型与外观</button>
+      <button type="button" data-page="search">${i('globe')}网页搜索</button>
       <button type="button" data-page="keys">${i('keyboard')}快捷键</button>
     </div>
     <section id="model-page" class="settings-page" aria-label="模型与外观">
@@ -666,13 +685,17 @@ function settings(initial='models'){
     <select id="format"><option value="json">JSON 对象</option><option value="schema">JSON Schema（支持结构化输出的模型）</option><option value="text">依照提示词返回 JSON</option></select>
     <p>密钥与历史由当前 Windows 账户加密保存。测试连接只发送公开例句。</p>
     ${btn('test','测试连接','outline')}<span id="test-result"></span>
-    <details><summary>关于句读</summary><p>Windows 桌面阅读器 1.8.2 · Pi AI 1.10.0<br>本机资料目录 %LOCALAPPDATA%\\JuDuReader\\data</p>
-    <pre id="licenses"></pre></details></fieldset></section>${shortcutFields()}`,'保存模型设置',()=>settingsPanel.submit(async()=>{
+    <details><summary>关于句读</summary><p>Windows 桌面阅读器 1.9.0 · Pi AI 1.10.0<br>本机资料目录 %LOCALAPPDATA%\\JuDuReader\\data</p>
+    <pre id="licenses"></pre></details></fieldset></section>${searchFields()}${shortcutFields()}`,'保存模型设置',()=>settingsPanel.submit(async()=>{
       config=await call('settings',{config:readSettings()})
       render()
       toast('模型设置已保存。')
     }))
-  settingsPanel=bindSettings({prefs,call,initial,fail,onSaved(result){
+  const configureSearch=online.bindSettings(call)
+  settingsPanel=bindSettings({prefs,call,initial,fail,saveSearch:async()=>{
+    await configureSearch()
+    toast('网页搜索设置已保存。')
+  },onSaved(result){
     prefs=result.prefs
     showKeys(result.pickup,result.toggle,result.snip)
     toast('快捷键设置已保存。')
@@ -788,7 +811,7 @@ async function action(d,trigger){
   if(act==='exit'){await store();host.postMessage({op:'exit',id:++serial});return}
   if(changing||!started)return
   if(act==='pin'){pin=!pin;await call('pin',{flag:pin});layout();return deferStore()}
-  if(busy&&!d.preview&&!['history','path','tree','tree-wide','find-in-tree','preview','compare','copy','copy-all','fold','list-next','list-prev','focus','lens-back','close'].includes(act)){
+  if(busy&&!d.preview&&!['history','path','tree','tree-wide','find-in-tree','preview','compare','copy','copy-all','fold','list-next','list-prev','focus','lens-back','close','web-evidence'].includes(act)){
     toast('正在生成回答。可以回顾历史，或点击「停止」。');return
   }
   warn('')
@@ -822,11 +845,18 @@ async function action(d,trigger){
       return
     }
     case 'field-menu':case 'skill-menu':return openPicker(act==='field-menu')
-    case 'sources':return attachDialog(t,mode,dialog,call,store,fail)
+    case 'web-toggle':return online.toggle(t,mode)
+    case 'web-reset':return online.reset(t,mode)
+    case 'web-evidence':{
+      const article=trigger.closest('.previous-answer,#answer,.scroll.review')
+      const section=article.querySelector(':scope > .evidence')
+      if(!section.open)toggleEvidence(section.querySelector('summary'))
+      else section.scrollIntoView({block:'start'})
+      return
+    }
+    case 'sources':return attachDialog(t,mode,dialog,call,store,fail,online.provider)
     case 'open-source':{
-      const url=byId(t,d.id)?.materials?.[Number(d.index)]?.url
-      if(!allowedURL(url))throw Error('暂不支持这个来源地址。')
-      return call('open-source',{text:url})
+      return visitSource(byId(t,d.id)?.materials?.[Number(d.index)],call)
     }
     case 'keys':return call('keys')
     case 'models':{
@@ -1204,6 +1234,7 @@ async function start(){
   placeWindow(initial.plan)
   config=initial.config
   prefs=initial.prefs
+  online.configure(initial.search)
   profile=readProfile(initial.readerProfile)
   const state=await storage.load(initial)
   ;({t,library,labels,pin,customField}=state)

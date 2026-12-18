@@ -29,10 +29,18 @@ if($LASTEXITCODE){throw '图标打包失败'}
 if(!$NativeOnly){
     npm.cmd run worker
     if($LASTEXITCODE){throw 'Pi 打包失败'}
+    npm.cmd run search
+    if($LASTEXITCODE){throw '网页搜索组件打包失败'}
     npm.cmd run ui
     if($LASTEXITCODE){throw '界面打包失败'}
 }
 Copy-Item -LiteralPath .\obj\reader.mjs,"$sdk\LICENSE.txt","$sdk\NOTICE.txt","$sdk\runtimes\win-x64\native\WebView2Loader.dll" -Destination $pack -Force
+Copy-Item -LiteralPath .\obj\search.mjs -Destination $pack -Force
+foreach($module in '@modelcontextprotocol/client','@modelcontextprotocol/core','eventsource-parser','eventsource','@opentelemetry/api','pkce-challenge','jose'){
+    $license=Get-ChildItem -LiteralPath ".\node_modules\$module" -File -Filter 'LICENSE*' | Select-Object -First 1
+    $name=$module.Replace('/','-')
+    Copy-Item -LiteralPath $license.FullName -Destination "$pack\$name-LICENSE.txt" -Force
+}
 Copy-Item -LiteralPath .\obj\uia\LICENSE.txt -Destination "$pack\UIAutomation.LICENSE.txt" -Force
 Copy-Item -LiteralPath .\notices\Pi-LICENSE.txt -Destination $pack -Force
 foreach($module in @('openai','zod','lucide','katex')){

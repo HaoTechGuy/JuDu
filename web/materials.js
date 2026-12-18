@@ -1,5 +1,5 @@
 import {$,i,esc,icons} from './view.js'
-import {allowedURL} from '../core/sources.mjs'
+import {visitSource,webResults} from './search'
 import {draft,byId,sourceOf} from './scene.js'
 
 export function attachedTo(t,mode){
@@ -35,19 +35,19 @@ export function sourceResults(provider,result){
     kind:'维基百科 · 检索片段',url:'https://'+provider+'.wikipedia.org/wiki/'+encodeURIComponent(v.key)})).filter(v=>v.text)
 }
 
-export function attachDialog(t,mode,dialog,call,save,fail){
+export function attachDialog(t,mode,dialog,call,save,fail,engine){
   const list=[...attachedTo(t,mode)]
-  let results=[],provider='zh',version=0
+  let results=[],provider='web',version=0,searching=false
   dialog('事实来源',
     '<div id="chosen"></div><div class="providers">'+
-    [['zh','中文百科'],['en','英文百科'],['paper','论文'],['note','摘录']].map(([id,name])=>`<button type="button" data-provider="${id}">${name}</button>`).join('')+
+    [['web','网页'],['zh','中文百科'],['en','英文百科'],['paper','论文'],['note','摘录']].map(([id,name])=>`<button type="button" data-provider="${id}">${name}</button>`).join('')+
     '</div><div id="lookup"><div class="line"><input id="query" maxlength="100" aria-label="搜索关键词" placeholder="输入关键词，例：市盈率">'+
     '<button type="button" class="solid" id="search-source">搜索</button></div><small id="privacy"></small></div>'+
     '<div id="manual"><label for="doc-name">出处</label><input id="doc-name" maxlength="120" placeholder="文献、公告名称与页码">'+
     '<label for="doc-text">资料原文</label><textarea id="doc-text" rows="4" maxlength="1600"></textarea>'+
     '<button type="button" class="simple" id="append-note">添加摘录</button></div>'+
     '<div id="source-status" role="status"></div><div id="matches"></div>'+
-    '<p>应用后，资料会随下一次请求发送给模型，后续追问可继续使用。每次最多 3 份，可随时移除。百科片段和论文题名仅作查找线索。</p>',
+    '<p>手动选择的材料会发给模型，后续追问会沿用。最多 3 份，可以移除。</p>',
     '应用资料',async()=>{
       if(provider==='note'&&($('#doc-name').value.trim()||$('#doc-text').value.trim()))addNote()
       if(mode==='capture')t.attachments=list
@@ -56,21 +56,27 @@ export function attachDialog(t,mode,dialog,call,save,fail){
       await save()
     })
   const form=$('#task')
+  function stop(){
+    version++
+    if(searching)call('stop-search').catch(fail)
+    searching=false
+  }
+  $('#modal').addEventListener('close',stop,{once:true})
   function paint(){
     $('#chosen').innerHTML=list.map((v,j)=>`<div class="line"><span>${esc(v.title)}</span><button type="button" class="square" data-remove="${j}" aria-label="移除${esc(v.title)}">${i('x')}</button></div>`).join('')
-    $('#matches').innerHTML=results.map((v,j)=>`<article><small>${esc(v.kind)} ${esc(v.date)}</small>
+    $('#matches').innerHTML=results.map((v,j)=>`<article><small>${esc(v.site||v.kind)} ${esc(v.date)}</small>
       <strong>${esc(v.title)}</strong><p>${esc(v.text.slice(0,165))}${v.text.length>165?'…':''}</p>
-      <div class="line"><button type="button" class="simple" data-visit="${j}">打开出处 ${i('external-link')}</button><span class="spacer"></span>
+      <div class="line"><button type="button" class="simple" title="${esc(v.url)}" data-visit="${j}">打开出处 ${i('external-link')}</button><span class="spacer"></span>
       <button type="button" class="outline" data-add="${j}" ${list.some(a=>a.url===v.url)?'disabled>已添加':'>添加'}</button></div></article>`).join('')
     icons()
   }
   function tab(id){
+    stop()
     provider=id
-    version++
     results=[]
     $('#lookup').hidden=id==='note'
     $('#manual').hidden=id!=='note'
-    $('#privacy').textContent='仅将输入的关键词发送给'+(id==='paper'?' Crossref。':'维基百科。')
+    $('#privacy').textContent='只将搜索词发给'+(id==='web'?' '+engine+'。网页片段需结合原文核对。':id==='paper'?' Crossref。':'维基百科。')
     $('#source-status').textContent=''
     $('#search-source').disabled=false
     $('#dialog-error').hidden=true
@@ -96,11 +102,7 @@ export function attachDialog(t,mode,dialog,call,save,fail){
     if(data.provider)return tab(data.provider)
     if(data.remove!==undefined){list.splice(Number(data.remove),1);return paint()}
     if(data.add!==undefined)return add(results[Number(data.add)])
-    if(data.visit!==undefined){
-      const url=results[Number(data.visit)].url
-      if(!allowedURL(url))throw Error('暂不支持这个来源地址。')
-      return call('open-source',{text:url})
-    }
+    if(data.visit!==undefined)return visitSource(results[Number(data.visit)],call)
     if(e.target.id==='append-note')return addNote()
     if(e.target.id!=='search-source')return
     const text=$('#query').value.trim()
@@ -108,20 +110,22 @@ export function attachDialog(t,mode,dialog,call,save,fail){
     const ticket=++version,button=$('#search-source')
     results=[];paint()
     button.disabled=true
+    searching=provider==='web'
     $('#source-status').textContent='正在检索…'
     try{
-      const raw=await call('lookup',{name:provider,text})
+      const raw=searching?await call('web-search',{text}):await call('lookup',{name:provider,text})
       if(!form.isConnected||version!==ticket)return
-      results=sourceResults(provider,JSON.parse(raw))
+      results=provider==='web'?webResults(raw):sourceResults(provider,JSON.parse(raw))
+      $('#matches').scrollTop=0
       $('#source-status').textContent=results.length?'找到 '+results.length+' 条，选择后加入本次阅读。':'没有匹配的资料，请更换关键词。'
       paint()
     }catch(err){
       if(form.isConnected&&version===ticket){$('#source-status').textContent='';throw err}
-    }finally{if(version===ticket)button.disabled=false}
+    }finally{if(version===ticket){button.disabled=false;searching=false}}
   }
   form.addEventListener('click',e=>handle(e).catch(fail))
   $('#query').onkeydown=e=>{
     if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('#search-source').click()}
   }
-  tab('zh')
+  tab('web')
 }

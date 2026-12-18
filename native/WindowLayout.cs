@@ -43,9 +43,10 @@ namespace JuDu {
             box.X=Math.Max(work.Left,Math.Min(box.X,work.Right-box.Width));
             box.Y=Math.Max(work.Top,Math.Min(box.Y,work.Bottom-box.Height));
             var old=drawer;
+            int height=ClientSize.Height;
             drawer=new DrawerPlan(work,box,Px(432),Px(332),Px(6));
             Arrange(box);
-            if(old!=null&&(old.Side!=drawer.Side||old.Extent!=drawer.Extent||old.ReaderWidth!=drawer.ReaderWidth))TellPage();
+            if(old!=null&&(height!=ClientSize.Height||old.Side!=drawer.Side||old.Extent!=drawer.Extent||old.ReaderWidth!=drawer.ReaderWidth))TellPage();
         }
         // 由系统安排的窗口使用整个客户区，只有悬浮模式需要预留侧栏画布。
         void SyncWindowMode(){
@@ -107,16 +108,18 @@ namespace JuDu {
             var r=ReadingBounds;
             var work=Screen.FromRectangle(r).WorkingArea;
             if(fitClient)return new Point(work.Right-Px(8),work.Top+(work.Height-Px(52))/2);
-            int top=r.Top+(r.Height-Px(52))/2;
-            if(r.Left<=work.Left+Px(10))return new Point(work.Left+Px(58),top);
-            if(r.Right>=work.Right-Px(10))return new Point(work.Right-Px(6),top);
+            int size=Px(64),inset=FloatingBadge.Inset(size);
+            int top=r.Top+(r.Height-size)/2+inset;
+            if(r.Left<=work.Left+Px(10))return new Point(work.Left+size-inset,top);
+            if(r.Right>=work.Right-Px(10))return new Point(work.Right-inset,top);
             return anchor;
         }
         Point ExpandAtBadge(Point point){
             var screen=Screen.FromPoint(new Point(point.X-1,point.Y+1)).WorkingArea;
             var size=ReadingSize(screen);
             int width=size.Width,height=size.Height;
-            int middle=point.Y+Px(26);
+            int sizePixels=Px(64);
+            int middle=point.Y+sizePixels/2-FloatingBadge.Inset(sizePixels);
             if(point.X<=screen.Left+Px(66))return new Point(screen.Left+width,middle-height/2);
             if(point.X>=screen.Right-Px(14))return new Point(screen.Right,middle-height/2);
             return point;

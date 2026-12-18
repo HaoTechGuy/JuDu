@@ -128,7 +128,8 @@ export function exportMarkdown(t){
     if(item.background?.length)out.push('### 补充知识',...item.background.map(v=>literal(v.title+'　'+v.text)))
     if(item.materials?.length||item.evidence?.length){
       out.push('### 事实来源',literal('O · 本次拾取的原文。摘录已匹配文字，结论仍需核对。'))
-      for(const r of item.materials||[])out.push(literal([r.id+' · '+r.kind+' · '+r.title,r.date,r.url,r.text].filter(Boolean).join('\n')))
+      if(item.webSearch)out.push(literal('网页搜索词 · '+item.webSearch.query))
+      for(const r of item.materials||[])out.push(literal([r.id+' · '+r.kind+' · '+r.title,r.site,r.date,r.retrieved?'检索于 '+r.retrieved:'',r.url,r.text].filter(Boolean).join('\n')))
       for(const e of item.evidence||[])out.push(literal('['+e.id+'] '+e.claim+'\n摘录　'+e.quote))
     }
   }

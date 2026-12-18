@@ -42,10 +42,10 @@ namespace JuDu {
             if(sizingEdge.Contains("s"))bottom=LimitEdge(bottom+dy,top+minHeight,sizeWork.Bottom);
             var box=Rectangle.FromLTRB(left,top,right,bottom);
             // 拖动期间固定侧栏方向，保持鼠标对面的窗口边缘不动。
-            bool widthChanged=drawer.ReaderWidth!=box.Width;
+            bool sizeChanged=drawer.ReaderWidth!=box.Width||ClientSize.Height!=box.Height;
             drawer=new DrawerPlan(sizePlan,box.Width);
             Arrange(box);
-            if(widthChanged)TellPage();
+            if(sizeChanged)TellPage();
             if(!done)return;
             sizing=false;
             if(position==0)PlaceReading(sizeWork,box);

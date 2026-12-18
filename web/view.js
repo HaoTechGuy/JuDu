@@ -1,10 +1,10 @@
-import {createIcons,Keyboard,Scan,Sun,Moon,BookOpenText,Pin,Minus,Square,Settings2,History,X,ChevronDown,ChevronRight,ChevronLeft,Maximize2,Minimize2,LocateFixed,
+import {createIcons,Keyboard,Globe,Scan,Sun,Moon,BookOpenText,Pin,Minus,Square,Settings2,History,X,ChevronDown,ChevronRight,ChevronLeft,Maximize2,Minimize2,LocateFixed,
   Sparkles,Monitor,BrainCircuit,Landmark,Magnet,Boxes,FlaskConical,Sigma,PenLine,Calculator,ListChecks,GraduationCap,ChartNoAxesCombined,Puzzle,Library,ExternalLink,
   GripHorizontal,ArrowRight,ArrowLeft,ArrowUp,ArrowUpRight,ScanText,Link2,ClipboardPaste,TextQuote,
   Copy,Check,Plus,Route,CornerDownRight,GitFork,Search,Archive,Undo2,BookMarked,Lightbulb} from 'lucide'
 import {byId,captures,num,questions,sourceOf,isQuestion,related,align,clip,childrenOf} from './scene.js'
 export const $=s=>document.querySelector(s)
-const iconOptions={icons:{Keyboard,Scan,Sun,Moon,BookOpenText,Pin,Minus,Square,Settings2,History,X,ChevronDown,ChevronRight,ChevronLeft,Maximize2,Minimize2,LocateFixed,
+const iconOptions={icons:{Keyboard,Globe,Scan,Sun,Moon,BookOpenText,Pin,Minus,Square,Settings2,History,X,ChevronDown,ChevronRight,ChevronLeft,Maximize2,Minimize2,LocateFixed,
   Sparkles,Monitor,BrainCircuit,Landmark,Magnet,Boxes,FlaskConical,Sigma,PenLine,Calculator,ListChecks,GraduationCap,ChartNoAxesCombined,Puzzle,Library,ExternalLink,
   GripHorizontal,ArrowRight,ArrowLeft,ArrowUp,ArrowUpRight,ScanText,Link2,ClipboardPaste,TextQuote,
   Copy,Check,Plus,Route,CornerDownRight,GitFork,Search,Archive,Undo2,BookMarked,Lightbulb},attrs:{'aria-hidden':'true','stroke-width':1.8}}
@@ -71,18 +71,21 @@ function sources(t,n) {
   const materials=saved.materials||[]
   const rows=[...materials,{id:'O',kind:'用户原文',title:nameOf(t,src),text:src.original}]
   const matched=n.evidence||[]
-  const hint=(materials.length?materials.length+' 份参考材料':'仅有原文')+(matched.length?' · '+matched.length+' 条摘录':'')
+  const webCount=materials.filter(row=>row.site).length
+  const hint=(webCount?webCount+' 份网页 · ':'')+(materials.length?'共 '+materials.length+' 份材料':'仅有原文')+(matched.length?' · '+matched.length+' 条摘录':'')
   const finance=src.field==='金融'
   return `<details class="evidence" ${finance||saved.openEvidence?'open':''}><summary>${i('library')}事实来源 <small>${hint}</small>${i('chevron-down')}</summary>
+    ${saved.webSearch?'<div class="web-record">'+i('globe')+' '+esc(saved.webSearch.query)+'</div>':''}
     ${rows.map((r,j)=>{
       const links=matched.filter(e=>e.id===r.id)
       const original=r.id==='O'
       const action=original?preview(src.id,'对照原文'+i('arrow-up-right'),'source-link'):
-        r.url?btn('open-source','打开原网页'+i('external-link'),'source-link',`data-id="${esc(saved.id)}" data-index="${j}"`):''
+        r.url?btn('open-source','打开原网页'+i('external-link'),'source-link',`data-id="${esc(saved.id)}" data-index="${j}" title="${esc(r.url)}"`):''
       const excerpt=clip(r.text,120)
       const expand=links.length||excerpt!==r.text
       return `<div class="source-item">
         <small>${esc(r.id)} · ${esc(r.kind)}${r.date?' · '+esc(r.date):''} · ${links.length?'摘录匹配':'未匹配摘录'}</small>
+        ${r.site?'<div class="web-site">'+esc(r.site)+' · 检索于 '+esc(new Date(r.retrieved).toLocaleString('zh-CN'))+'</div>':''}
         <strong>${esc(r.title)}</strong>
         ${links.length?links.map(e=>'<blockquote>'+esc(e.quote)+'</blockquote><p><b>对应回答</b> '+esc(e.claim)+'</p>').join(''):
           '<p class="'+(expand?'source-preview':'source-text')+'">'+esc(excerpt)+'</p>'}
@@ -115,7 +118,9 @@ export function answer(t,n,labels,marked=''){
   const origin=parent&&parent!==src&&parent.type!=='topic'?preview(parent.id,i('corner-down-right')+esc(nameOf(t,parent)),'origin-btn',parent.title):''
   const cross=ref?preview(ref,i('link-2')+'引用'+nameOf(t,ref),'origin-btn amber',ref.title):''
   const head=n.type==='source'?'整段意思':esc(n.title)
+  const websites=n.materials?.filter(row=>row.site).length
   return `<div class="line answerhead"><strong>${esc(nameOf(t,n))}</strong>${origin}${cross}<span class="spacer"></span>
+    ${websites?btn('web-evidence',i('globe')+'网页 '+websites,'origin-btn','title="查看本次提供给模型的网页片段"'):''}
     ${n.type!=='source'?btn('read-original',i('text-quote')+'返回原文','origin-btn',`data-id="${esc(src.id)}"`):''}
     ${btn('copy',i('copy'),'square',`data-id="${n.id}" aria-label="复制回答" title="复制回答"`)}</div>
     ${n.type==='source'?quote(n,labels,marked):''}

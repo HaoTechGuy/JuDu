@@ -17,6 +17,8 @@
 <link rel="stylesheet" href="./interaction.css">
 <link rel="stylesheet" href="./tree.css">
 <link rel="stylesheet" href="./linked.css">
+<link rel="stylesheet" href="./search.css">
+<link rel="stylesheet" href="./search.css">
 </head>
 <body>
 <main id="layout" data-state="shut">
@@ -45,6 +47,15 @@
       </div>
       <div class="box">
         <textarea id="source" placeholder="输入或粘贴原文，按 Ctrl + Enter 解读…" maxlength="6000" aria-label="原文"></textarea>
+        <div id="web-query" hidden>
+          <div class="line">
+            <label for="web-keywords">搜索词</label>
+            <input id="web-keywords" type="search" maxlength="100" autocomplete="off" placeholder="输入或修改搜索词" aria-describedby="web-help">
+            <button type="button" class="square" data-act="web-reset" title="重新提取搜索词" aria-label="重新提取搜索词"><i data-lucide="undo-2"></i></button>
+          </div>
+          <small id="web-help"></small>
+        </div>
+        <button type="button" class="simple" data-act="web-toggle" id="web-toggle" aria-controls="web-query" aria-pressed="false"><i data-lucide="globe"></i>联网</button>
         <div class="line">
           <button data-act="paste" class="simple"><i data-lucide="clipboard-paste"></i>粘贴</button>
           <button data-act="snip" id="take-snip" class="simple"><i data-lucide="scan"></i>截图</button>
