@@ -17,6 +17,7 @@ namespace JuDu {
         readonly Service service;
         readonly Preferences prefs;
         Shortcuts shortcuts;
+        ShortcutRecorder recorder;
         internal Vault Storage {get{return service.Storage;}}
         internal WebView2 Browser;
         internal CoreWebView2 Core { get {return Browser==null?null:Browser.CoreWebView2;} }
@@ -57,6 +58,7 @@ namespace JuDu {
             WindowFrame.Tint(Handle,true,dark);
         }
         protected override void OnDeactivate(EventArgs e){
+            if(recorder!=null)recorder.Stop();
             base.OnDeactivate(e);
             if(IsHandleCreated)WindowFrame.Tint(Handle,false,dark);
         }
@@ -148,6 +150,13 @@ namespace JuDu {
             base.OnShown(e);
             Fit(true);
             shortcuts=new Shortcuts(Handle,prefs);
+            recorder=new ShortcutRecorder(data=>{
+                if(!loaded||exiting)return;
+                Send(data);
+                if(!recorder.Listening&&recorder.Focused&&GetForegroundWindow()==Handle)Browser.Focus();
+            });
+            Controls.Add(recorder);
+            recorder.SendToBack();
             if(launchMode!=ReaderMode.Reading){
                 Park(launchMode,false);
                 return;
@@ -216,6 +225,7 @@ namespace JuDu {
                 Core.NavigationStarting+=(s,args)=>{
                     args.Cancel=args.Uri!=Page;
                     if(!args.Cancel&&Browser==web){
+                        recorder.Stop();
                         if(picture!=null&&queuedPickup==null)ReleasePicture(picture.id);
                         loaded=FlushOnClose=false;
                         if(!mini)Cover();
@@ -357,10 +367,16 @@ namespace JuDu {
                     case "archive":value=await Task.Run(()=>Storage.Archive(r.text));break;
                     case "fetch-topic":value=await Task.Run(()=>Storage.LoadTopic(r.text));break;
                     case "export":value=Storage.Export(this,r.name,r.text);break;
+                    case "record-shortcut":
+                        if(r.flag)recorder.Start(r.epoch);
+                        else recorder.Stop();
+                        break;
+                    case "check-shortcuts":
+                        value=shortcuts.Check(r.bindings,null);
+                        break;
                     case "shortcut":
-                        shortcuts.Change(prefs,r.name,r.text,r.shortcut);
-                        service.Save("preferences",Service.Json.Serialize(prefs));
-                        value=prefs;
+                        var errors=shortcuts.Check(r.bindings,next=>service.Save("preferences",Service.Json.Serialize(next)));
+                        value=new {errors,prefs,pickup=PickupKey,toggle=WindowKey,snip=shortcuts.Snip};
                         break;
                     case "theme":
                         var scheme=ColorScheme(r.name);
@@ -453,10 +469,11 @@ namespace JuDu {
                 return;
             }
             if(m.Msg==0x312){
-                if(snipping)return;
-                if(m.WParam.ToInt32()==1)Pickup();
-                if(m.WParam.ToInt32()==2){if(mini||GetForegroundWindow()!=Handle)Reveal();else RequestPark(lastPark);}
-                if(m.WParam.ToInt32()==3)SnipShortcut();
+                if(snipping||shortcuts==null||recorder.Listening)return;
+                int action=shortcuts.ActionFor(m.WParam.ToInt32());
+                if(action==1)Pickup();
+                if(action==2){if(mini||GetForegroundWindow()!=Handle)Reveal();else RequestPark(lastPark);}
+                if(action==3)SnipShortcut();
                 return;
             }
             base.WndProc(ref m);
@@ -475,6 +492,7 @@ namespace JuDu {
         }
         protected override void OnFormClosed(FormClosedEventArgs e) {
             exiting=true;
+            if(recorder!=null)recorder.Stop();
             Tray.Dispose();
             guard.Dispose();
             idle.Dispose();

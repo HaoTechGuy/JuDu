@@ -15,8 +15,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/HaoTechGuy/JuDu/releases/download/v1.5.1/JuDu-1.5.1-x64.msi"><img src="docs/assets/installer.svg" width="184" height="54" alt="下载安装版 · MSI · 64.6 MiB"></a>
-  <a href="https://github.com/HaoTechGuy/JuDu/releases/download/v1.5.1/JuDu-1.5.1-portable.zip"><img src="docs/assets/portable.svg" width="184" height="54" alt="下载便携版 · ZIP · 38.48 MiB"></a>
+  <a href="https://github.com/HaoTechGuy/JuDu/releases/download/v1.6.0/JuDu-1.6.0-x64.msi"><img src="docs/assets/installer.svg" width="184" height="54" alt="下载安装版 · MSI · 64.7 MiB"></a>
+  <a href="https://github.com/HaoTechGuy/JuDu/releases/download/v1.6.0/JuDu-1.6.0-portable.zip"><img src="docs/assets/portable.svg" width="184" height="54" alt="下载便携版 · ZIP · 38.48 MiB"></a>
 </p>
 
 <p align="center">
@@ -98,13 +98,15 @@
 
 ## 开始阅读
 
-1. **安装句读**　Windows 10 / 11 x64 需要 .NET Framework 4.8 和 Microsoft Edge WebView2。[安装版](https://github.com/HaoTechGuy/JuDu/releases/download/v1.5.1/JuDu-1.5.1-x64.msi)随附 Node.js。[便携版](https://github.com/HaoTechGuy/JuDu/releases/download/v1.5.1/JuDu-1.5.1-portable.zip)需要在默认路径安装 Node.js 24.5 或更高版本。安装包尚未签名，可核对 [SHA-256 校验值](https://github.com/HaoTechGuy/JuDu/releases/download/v1.5.1/SHA256SUMS.txt)。
+1. **安装句读**　Windows 10 / 11 x64 需要 .NET Framework 4.8 和 Microsoft Edge WebView2。[安装版](https://github.com/HaoTechGuy/JuDu/releases/download/v1.6.0/JuDu-1.6.0-x64.msi)随附 Node.js。[便携版](https://github.com/HaoTechGuy/JuDu/releases/download/v1.6.0/JuDu-1.6.0-portable.zip)需要在默认路径安装 Node.js 24.5 或更高版本。安装包尚未签名，可核对 [SHA-256 校验值](https://github.com/HaoTechGuy/JuDu/releases/download/v1.6.0/SHA256SUMS.txt)。
 2. **连接模型**　点击右上角的齿轮，选择 PJLab DeepInfer、DeepSeek 或其他兼容 OpenAI Chat Completions 的服务。填写自己的 API Key 和模型 ID，测试连接后保存。也可以[连接本机模型](docs/使用说明.md#其他兼容接口或本机模型)。
 3. **选择领域**　支持自动识别、计算机、人工智能、金融、电磁学、工业软件、科学、PDE 和自定义领域。拾取文字后可核对原文，按 <kbd>Ctrl</kbd> + <kbd>Enter</kbd> 发送解读。遇到无法取词的 PDF，可以直接粘贴。
 
 点击带下划线的词，释义会在正文上方展开。再次点击这个词或按 <kbd>Esc</kbd> 就能收起。发送追问后，问题会移到回答上方，停止时自动恢复草稿。拖动窗口边缘或四角即可调整大小，句读会记住你的选择。
 
 句读默认跟随 Windows 的应用外观。打开右上角的「设置」，可以单独选择浅色或深色，切换后自动保存。
+
+在 **设置 → 快捷键** 中点击当前组合，直接按下想用的按键。句读会提示内部重复和已被占用的全局快捷键。点击「保存快捷键」时再次检查，发生冲突会保留原来的设置。
 
 ## 扫描件里的文字选不中，怎么读？
 
@@ -171,6 +173,6 @@ npm test
 npm run build
 ```
 
-运行 `bin\句读.exe` 启动便携版。使用 `npm run release` 生成 MSI、便携程序、使用说明和校验清单。Windows 自动构建会运行 [34 项离线测试](tests/unit) 并核对安装包内容，无需配置模型密钥。
+运行 `bin\句读.exe` 启动便携版。使用 `npm run release` 生成 MSI、便携程序、使用说明和校验清单。Windows 自动构建会运行 [36 项离线测试](tests/unit) 并核对安装包内容，无需配置模型密钥。
 
 [Windows 窗口与取词](native) · [阅读界面与追问树](web) · [Pi 模型调用](core) · [构建与集成测试](docs/开发与发布.md) · [验证记录](docs/验证记录.md)

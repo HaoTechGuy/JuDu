@@ -1,0 +1,27 @@
+#modal:has(#settings-tabs){padding:17px 18px;overflow:hidden}
+#modal:has(#settings-tabs) #task{display:flex;flex-direction:column;max-height:calc(100dvh - 58px)}
+#settings-tabs{display:flex;gap:4px;padding:4px;background:var(--well);border-radius:12px;margin:13px 0 3px}
+#settings-tabs button{flex:1;min-height:34px;color:var(--muted);font-size:13px;font-weight:600}
+#settings-tabs button[aria-pressed=true]{background:var(--surface);color:var(--green);box-shadow:var(--lift)}
+.settings-page{min-height:0;min-width:0;padding:0 3px 4px;margin:0 -3px;border:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}
+#modal:has(#settings-tabs) footer{border-top:1px solid var(--line);flex-shrink:0;margin-top:8px;padding:12px 0 0}
+.key-row{display:grid;align-items:center;grid-template-columns:minmax(80px,1fr) minmax(132px,auto) 28px;gap:5px;padding:12px 0;border-top:1px solid var(--line);font-size:13px;font-weight:600}
+.key-row .square{width:28px;height:30px;color:var(--muted)}
+.key-row .square:disabled{opacity:.42}
+.record-key{position:relative;min-height:40px;flex-wrap:wrap;gap:4px;padding:7px 9px;background:var(--panel);border:1px solid var(--border);border-radius:10px;color:var(--green)}
+.record-key:hover,.record-key[aria-pressed=true]{background:var(--wash);border-color:var(--active-line)}
+.record-key[aria-pressed=true]{box-shadow:var(--halo)}
+.record-key kbd{font:600 12px/1.6 system-ui;min-width:20px;padding:0 5px;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-bottom-width:2px;border-radius:5px;text-align:center}
+.record-key span{color:var(--muted);font-weight:400}
+.key-row small{grid-column:1/-1;line-height:1.65;font-weight:400;color:var(--green)}
+.key-row .problem,.record-key[aria-invalid=true]{color:var(--alert)}
+.record-key[aria-invalid=true]{background:var(--alert-bg);border-color:var(--alert)}
+.key-tools{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding:8px 0}
+.key-tools button{min-height:32px}
+#key-settings>small,.term-note{display:block;line-height:1.65;margin-top:5px}
+#bar .key-warning{position:relative}
+#bar .key-warning::after{position:absolute;right:2px;top:2px;content:'';width:7px;height:7px;background:var(--alert);border-radius:50%;border:1px solid var(--surface)}
+@container (max-width:395px){
+  .key-row{grid-template-columns:minmax(0,1fr) 28px;gap:6px}
+  .key-row>span{grid-column:1/-1}
+}

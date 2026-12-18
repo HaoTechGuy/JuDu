@@ -11,15 +11,17 @@ namespace JuDu {
         static string root,dir;
         static bool migration,badge,switching,drawer,review,offline,online,maximize,readingTools,lookup,sizing,interaction,appearance,profile;
         static int result=1;
-        static bool pictureTest,regionTest,imageDraft,localOnly,sources;
+        static bool pictureTest,regionTest,imageDraft,localOnly,sources,hotkeys;
         [STAThread]
         static int Main(string[] args){
             Console.OutputEncoding=new System.Text.UTF8Encoding(false);
+            if(args.Length==1&&args[0]=="--hold-hotkey")return HoldTestHotkey();
             if(args.Length>0 && args[0]=="editor")return Editor();
             if(args.Length==1&&args[0]=="editor-selection")return SelectionEditor();
             if(args.Length==1&&args[0]=="--selection")return CheckSelections();
             root=Path.GetFullPath(Path.Combine("obj","desktop-"+Guid.NewGuid().ToString("N")));
             dir=Boot.Extract(root);
+            if(args.Length==1&&args[0]=="--shortcut-registration")return CheckRegistration();
             if(args.Length==1&&args[0]=="--accuracy"){
                 CheckAccuracy().GetAwaiter().GetResult();
                 return 0;
@@ -42,6 +44,7 @@ namespace JuDu {
             regionTest=args.Length==1&&args[0]=="--region";
             imageDraft=args.Length==2&&args[0]=="--image-draft";
             sources=args.Length==2&&args[0]=="--sources";
+            hotkeys=args.Length==1&&args[0]=="--shortcuts";
             if(interaction||appearance||profile||imageDraft||sources){
                 var folder=Path.Combine(root,"data","v2");
                 Directory.CreateDirectory(folder);
@@ -95,6 +98,7 @@ namespace JuDu {
                         else if(pictureTest||localOnly)await CheckPicture(win);
                         else if(imageDraft)await CheckImageDraft(win);
                         else if(sources)await CheckSources(win);
+                        else if(hotkeys)await CheckShortcuts(win);
                         else if(regionTest)await CheckRegion(win);
                         else if(appearance)await CheckAppearance(win);
                         else if(profile)await CheckProfile(win);
@@ -180,7 +184,8 @@ namespace JuDu {
             Console.WriteLine("WebView2 已启动，测试快捷键 U "+w.PickupKey+"，I "+w.WindowKey);
             if(!w.PickupKey||!w.WindowKey)throw new Exception("系统快捷键不可用");
             await Click(w,"#capture [data-act=shortcuts]");
-            await Js(w,"q('#pref-pickup').value='Y';return true;");
+            await RecordKeys(w,"pickup",Keys.ControlKey,Keys.Menu,Keys.Y);
+            await Wait(w,"!q('#task [type=submit]').disabled&&q('#pref-pickup').textContent.includes('Y')");
             await Click(w,"#task [type=submit]");
             await Wait(w,"q('#keys').textContent.includes('Alt + Y')");
             var info=new ProcessStartInfo(Application.ExecutablePath,"editor"){

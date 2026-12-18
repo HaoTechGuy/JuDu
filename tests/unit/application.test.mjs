@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {endpoint,decode,buildPrompt} from '../../core/model.mjs'
+import {endpoint,decode,buildPrompt,sourceTerms} from '../../core/model.mjs'
 import {align,topic,byId,path,related,questions,clip,prepare,draft} from '../../web/scene.js'
 import {hydrate,validate,exportMarkdown,journal} from '../../web/storage.js'
 import {esc} from '../../web/view.js'
@@ -25,6 +25,23 @@ test('不同服务不共用环境变量身份',()=>{
 })
 test('空白输出和无效格式就地终止',()=>{
   for(const text of ['','   ','[]','<html>','null','{}'])assert.throws(()=>decode('capture',text,{source:'文本'}))
+})
+test('未出现的术语不影响可定位的原文词组',()=>{
+  const source='训练时，优化器根据梯度调整模型参数。'
+  const entries=[{word:'优化器'},{word:'梯度下降算法'},{word:'模型参数'},{word:'优化器'}]
+  const result=sourceTerms(source,entries)
+  assert.deepEqual(result.terms.map(t=>t.word),['优化器','模型参数'])
+  assert.equal(result.skipped,1)
+  assert.deepEqual(sourceTerms(source,[entries[1]]),{terms:[],skipped:1})
+  assert.deepEqual(sourceTerms(source,[]),{terms:[],skipped:0})
+})
+test('术语跨行时保留原文空格、大小写和数学符号',()=>{
+  const source='梯度\r\n下降 gradient   descent，输出为 5 mV。'
+  const words=['梯度下降','gradient descent','5 MV','梯度下降输出','5 mV']
+  const result=sourceTerms(source,words.map(word=>({word})))
+  assert.deepEqual(result.terms.map(t=>t.word),['梯度\r\n下降','gradient   descent','5 mV'])
+  assert.equal(result.skipped,2)
+  assert(result.terms.every(t=>source.includes(t.word)))
 })
 test('句子标注不改变原始字符，包括重复词、换行和公式',()=>{
   const text='波遇到边界，波会怎样？\r\n∂u/∂t = α∇²u'

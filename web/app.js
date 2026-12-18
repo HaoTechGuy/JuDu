@@ -4,6 +4,7 @@ import {createDrawer} from './motion'
 import {bindWindow} from './window'
 import {appendDefinition,ReadingPosition,openMode,toggleEvidence} from './reading'
 import {choose,editSkill,setPickers} from './chooser'
+import {shortcutFields,bindSettings} from './shortcuts'
 import {showCount,attachDialog} from './materials'
 import {customSkill} from '../core/skills.mjs'
 import {allowedURL} from '../core/sources.mjs'
@@ -21,7 +22,7 @@ const labModels=['deepseek-v4.1-flash','glm-5.3','glm-5.3-flash','qwen4-35b']
 const callbacks=new Map()
 let serial=0,t,library,config,mode,panel,busy,saveTimer,toastTimer,folded=false,labels=true,pin=true,focus=false
 let panelStack=[],selection='',returnAction,customField=''
-let prefs,started=false,changing=false,settingsRevision=0
+let prefs,settingsPanel,started=false,changing=false,settingsRevision=0
 let customSkills=[]
 let acquiring=false
 let profile
@@ -140,6 +141,7 @@ function deferStore(){
   saveTimer=setTimeout(()=>store().catch(fail),480)
 }
 host.addEventListener('message',({data})=>{
+  if(data.op==='shortcut-input'){settingsPanel?.accept(data);return}
   if(data.op==='placement'){placeWindow(data.plan);return}
   if(data.op==='progress'){
     if(!busy||stopRequested)return
@@ -485,9 +487,14 @@ function selectProvider(){
   $('#test-result').textContent=''
   syncSettings()
 }
-function settings(){
+function settings(initial='models'){
   call('compact',{flag:false}).catch(fail)
-  dialog('设置',`<div class="appearance">
+  dialog('设置',`<div id="settings-tabs" role="group" aria-label="设置分类">
+      <button type="button" data-page="models">${i('settings-2')}模型与外观</button>
+      <button type="button" data-page="keys">${i('keyboard')}快捷键</button>
+    </div>
+    <fieldset id="model-settings" class="settings-page">
+    <div class="appearance">
       <span>外观<small>自动保存</small></span>
       <div role="group" aria-label="外观，选择后自动保存">
         ${[['system','跟随系统','monitor'],['light','浅色','sun'],['dark','深色','moon']].map(([id,name,icon])=>
@@ -513,12 +520,17 @@ function settings(){
     <select id="format"><option value="json">JSON 对象</option><option value="schema">JSON Schema（支持结构化输出的模型）</option><option value="text">依照提示词返回 JSON</option></select>
     <p>密钥与历史由当前 Windows 账户加密保存。测试连接只发送公开例句。</p>
     ${btn('test','测试连接','outline')}<span id="test-result"></span>
-    <details><summary>关于句读</summary><p>Windows 桌面阅读器 1.5.1 · Pi AI 1.10.0<br>本机资料目录 %LOCALAPPDATA%\\JuDuReader\\data</p>
-    <pre id="licenses"></pre></details>`,'保存模型设置',async()=>{
+    <details><summary>关于句读</summary><p>Windows 桌面阅读器 1.6.0 · Pi AI 1.10.0<br>本机资料目录 %LOCALAPPDATA%\\JuDuReader\\data</p>
+    <pre id="licenses"></pre></details></fieldset>${shortcutFields()}`,'保存模型设置',()=>settingsPanel.submit(async()=>{
       config=await call('settings',{config:readSettings()})
       render()
       toast('模型设置已保存。')
-    })
+    }))
+  settingsPanel=bindSettings({prefs,call,initial,fail,onSaved(result){
+    prefs=result.prefs
+    showKeys(result.pickup,result.toggle,result.snip)
+    toast('快捷键设置已保存。')
+  }})
   $('#licenses').textContent=lucideNotice+'\n'+mermaidNotice
   $('#provider').value=config.provider
   selectProvider()
@@ -551,21 +563,20 @@ function newTopic(){
   })
 }
 function showKeys(pickup,toggle,snip){
-  $('#keys').textContent=(pickup?'选中文字，按 Ctrl + Alt + '+prefs.pickup+'。应用无法提供选区时，可复制后点击「粘贴」。':'拾取快捷键已被占用，可在这里更改。')+
-    (toggle?'Ctrl + Alt + '+prefs.toggle+' 唤出或收起。':'窗口快捷键已被占用。')+
-    (snip?'Ctrl + Alt + '+prefs.snip+' 截图。':prefs.snip?'截图快捷键被占用，请改键。':'')+'支持粘贴图片。'
-  $('#take-snip').title=snip?'截图 · Ctrl + Alt + '+prefs.snip:'截图，拖动选择区域'
-}
-function shortcuts(){
-  const select=(key,title)=>'<label for="pref-'+key+'">'+title+'</label><select id="pref-'+key+'">'+
-    [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(c=>'<option value="'+c+'" '+(prefs[key]===c?'selected':'')+'>Ctrl + Alt + '+c+'</option>').join('')+'</select>'
-  dialog('快捷键设置',select('pickup','拾取选中文字')+select('toggle','唤出或收起窗口')+select('snip','截图读图')+
-    '<p>如果快捷键已被其他应用占用，程序会保留原有设置。</p>','保存设置',async()=>{
-      prefs=await call('shortcut',{name:$('#pref-pickup').value,text:$('#pref-toggle').value,shortcut:$('#pref-snip').value})
-      showKeys(true,true,!!prefs.snip);toast('快捷键已生效。')
-    })
-  $('#pref-snip').append(new Option('关闭截图快捷键',''))
-  $('#pref-snip').value=prefs.snip
+  const format=key=>key.replaceAll('+',' + ')
+  const missing=[]
+  const enabled=[]
+  for(const [key,active,name] of [[prefs.pickup,pickup,'拾取选中文字'],[prefs.toggle,toggle,'唤出或收起'],[prefs.snip,snip,'截图']]){
+    if(active)enabled.push(format(key)+' '+name+'。')
+    else if(key)missing.push(name)
+  }
+  const warning=missing.length?missing.join('、')+'快捷键未生效，请在设置中检查。':''
+  $('#keys').textContent=warning+enabled.join('')+'也可直接粘贴文字或图片。'
+  $('#take-snip').title=snip?'截图 · '+format(prefs.snip):'截图，拖动选择区域'
+  const settingsButton=$('#bar [data-act=settings]')
+  settingsButton.classList.toggle('key-warning',!!warning)
+  settingsButton.title=warning||'设置'
+  settingsButton.setAttribute('aria-label',warning?'设置，'+warning:'设置')
 }
 function previewImage(image){
   if(!image)return
@@ -687,7 +698,7 @@ async function action(d){
       break
     }
     case 'settings':return settings()
-    case 'shortcuts':return shortcuts()
+    case 'shortcuts':return settings('keys')
     case 'export':{
       if(!active())throw Error('当前主题还没有阅读记录。')
       const saved=await call('export',{name:t.name,text:exportMarkdown(t)})
@@ -821,11 +832,13 @@ $('#modal').addEventListener('submit',async e=>{
   e.preventDefault()
   const submit=e.submitter
   if(submit)submit.disabled=true
-  try{await returnAction();$('#modal').close()}catch(error){fail(error)}
-  finally{if(submit)submit.disabled=false}
+  try{if(await returnAction()!==false)$('#modal').close()}catch(error){fail(error)}
+  finally{if(submit&&(!settingsPanel||$('#key-settings')?.hidden))submit.disabled=false}
 })
 $('#modal').addEventListener('close',()=>{
   if($('#modal').open)return
+  settingsPanel?.stop()
+  settingsPanel=null
   $('#modal').replaceChildren()
   call('compact',{flag:mode==='capture'}).catch(fail)
 })

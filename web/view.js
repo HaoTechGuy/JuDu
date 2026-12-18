@@ -1,10 +1,10 @@
-import {createIcons,Scan,Sun,Moon,BookOpenText,Pin,Minus,Square,Settings2,History,X,ChevronDown,ChevronRight,ChevronLeft,
+import {createIcons,Keyboard,Scan,Sun,Moon,BookOpenText,Pin,Minus,Square,Settings2,History,X,ChevronDown,ChevronRight,ChevronLeft,
   Sparkles,Monitor,BrainCircuit,Landmark,Magnet,Boxes,FlaskConical,Sigma,PenLine,Calculator,ListChecks,GraduationCap,ChartNoAxesCombined,Puzzle,Library,ExternalLink,
   GripHorizontal,ArrowRight,ArrowLeft,ArrowUp,ArrowUpRight,ScanText,Link2,ClipboardPaste,TextQuote,
   Copy,Check,Plus,Route,CornerDownRight,GitFork,Search,Archive,Undo2,BookMarked,Lightbulb} from 'lucide'
 import {byId,captures,num,questions,sourceOf,isQuestion,related,align,clip,childrenOf} from './scene.js'
 export const $=s=>document.querySelector(s)
-export const icons=()=>createIcons({icons:{Scan,Sun,Moon,BookOpenText,Pin,Minus,Square,Settings2,History,X,ChevronDown,ChevronRight,ChevronLeft,
+export const icons=()=>createIcons({icons:{Keyboard,Scan,Sun,Moon,BookOpenText,Pin,Minus,Square,Settings2,History,X,ChevronDown,ChevronRight,ChevronLeft,
   Sparkles,Monitor,BrainCircuit,Landmark,Magnet,Boxes,FlaskConical,Sigma,PenLine,Calculator,ListChecks,GraduationCap,ChartNoAxesCombined,Puzzle,Library,ExternalLink,
   GripHorizontal,ArrowRight,ArrowLeft,ArrowUp,ArrowUpRight,ScanText,Link2,ClipboardPaste,TextQuote,
   Copy,Check,Plus,Route,CornerDownRight,GitFork,Search,Archive,Undo2,BookMarked,Lightbulb},attrs:{'aria-hidden':'true','stroke-width':1.8}})
@@ -55,7 +55,9 @@ export function quote(src,labels,word='') {
   return `<div class="quote"><div class="line"><span class="domain">${esc(src.field)}</span><span class="spacer"></span>
     ${btn('labels','句子提示<span class="toggle"></span>','togglewrap'+(labels?' checked':''),'aria-pressed="'+labels+'"')}</div>
     <div class="phrases">${labels?'<div class="sentence annotated">'+spans+'</div>':terms(src.original,src,word)}</div>
-    ${chips?'<div class="words">'+chips+'</div>':''}</div>`
+    ${chips?'<div class="words">'+chips+'</div>':''}
+    ${!chips?'<small class="term-note">可以选中原文里的词语继续追问。</small>':
+      src.skippedTerms?'<small class="term-note">'+src.skippedTerms+' 个术语无法在原文中定位。可以选中文字继续追问。</small>':''}</div>`
 }
 function sources(t,n) {
   const src=sourceOf(t,n)

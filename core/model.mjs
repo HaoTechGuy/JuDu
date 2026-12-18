@@ -130,16 +130,50 @@ export function buildPrompt(job){
   return [common+'\n'+task+'\n'+grounding+guide+'\n'+focus,JSON.stringify(context)+'\n'+target]
 }
 
+// 中文排版中的空格和换行可以忽略，显示时保留原文的写法。
+function termText(text){
+  const offsets=[]
+  const normalized=text.replace(/(?<=\p{Script=Han})(\s+)(?=\p{Script=Han})|(\s+)|\S+/gu,(part,betweenHan,space,index)=>{
+    if(betweenHan)return ''
+    if(space){
+      offsets.push(index)
+      return ' '
+    }
+    for(let i=0;i<part.length;i++)offsets.push(index+i)
+    return part
+  })
+  return {normalized,offsets}
+}
+
+export function sourceTerms(source,entries){
+  const seen=new Set()
+  const terms=[]
+  let skipped=0,layout
+  for(const entry of entries){
+    let word=entry.word
+    if(!source.includes(word)){
+      layout??=termText(source)
+      const {normalized}=termText(word)
+      const start=layout.normalized.indexOf(normalized)
+      if(start<0||!normalized){skipped++;continue}
+      word=source.slice(layout.offsets[start],layout.offsets[start+normalized.length-1]+1)
+    }
+    if(!seen.has(word)){
+      seen.add(word)
+      terms.push({...entry,word})
+    }
+  }
+  return {terms,skipped}
+}
+
 export function decode(kind,text,job){
   if(!text.trim())throw Error('模型返回空内容，请检查模型设置。')
   const value=JSON.parse(text)
   if(kind==='test')return probe.parse(value)
   if(kind==='capture'){
     const v=resultShape(kind,job).parse(value)
-    if(needsTerm(job)&&!v.terms.length)throw Error('模型没有解释原文中的关键词，请重新解读。')
-    const outside=v.terms.find(t=>!job.source.includes(t.word))
-    if(outside)throw Error('模型给出的“'+outside.word.slice(0,32)+'”未出现在原文中，请重新解读。')
-    return {...v,...checkEvidence(job,v),groups:v.groups.map(g=>[g.phrase,g.hint])}
+    const {terms,skipped}=sourceTerms(job.source,v.terms)
+    return {...v,terms,skippedTerms:skipped,...checkEvidence(job,v),groups:v.groups.map(g=>[g.phrase,g.hint])}
   }
   const {overview,insight,...v}=resultShape(kind,job).parse(value)
   const synthesis=[]

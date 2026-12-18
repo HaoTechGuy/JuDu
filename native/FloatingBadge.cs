@@ -101,7 +101,7 @@ namespace JuDu {
             var area=Screen.FromPoint(new Point(anchor.X-1,anchor.Y+1)).WorkingArea;
             Bounds=new Rectangle(anchor.X-size+inset,anchor.Y-inset,size,size);
             Clamp(area);
-            tip.SetToolTip(this,"句读"+(shortcut.Length>0?"    Ctrl + Alt + "+shortcut:"")+"\n点击展开，拖动移动，右键打开菜单");
+            tip.SetToolTip(this,"句读"+(shortcut.Length>0?"    "+shortcut.Replace("+"," + "):"")+"\n点击展开，拖动移动，右键打开菜单");
             DrawFrame();
             Show();
         }

@@ -58,7 +58,7 @@ namespace JuDu {
         public int dx {get;set;}
         public int dy {get;set;}
         public string op {get;set;}
-        public string shortcut {get;set;}
+        public string[] bindings {get;set;}
         public string text {get;set;}
         public string name {get;set;}
         public bool flag {get;set;}
