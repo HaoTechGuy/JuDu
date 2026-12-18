@@ -39,17 +39,23 @@
 .used-skill{display:flex;align-items:center;color:var(--muted);font-size:12px;margin:9px 0;gap:5px;overflow-wrap:anywhere}
 .used-skill svg.lucide{width:14px;height:14px}
 .evidence{margin:15px 0;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:11px 13px;font-size:13px;overflow-wrap:anywhere}
-.evidence>summary,.source-link{display:flex;align-items:center;gap:6px;font-weight:600;color:var(--green);cursor:pointer}
-.evidence>summary small{margin-left:auto;font-weight:400;font-size:12px}
+.evidence summary,.source-link{display:flex;align-items:center;gap:6px;font-weight:600;color:var(--green);cursor:pointer;min-height:28px}
+.evidence>summary small{margin-left:auto;font-weight:400;font-size:12px;text-align:right}
 .evidence[open]>summary svg:last-child{rotate:180deg}
 .finance-note{background:var(--amber);color:var(--gold);padding:8px 10px;border-radius:8px;margin-top:9px;line-height:1.65}
 #reader .evidence p,#lens .evidence p{font-size:13px;line-height:1.65;color:var(--body);margin:8px 0;white-space:pre-wrap}
-.source-item{margin-top:10px;border-top:1px solid var(--line);padding-top:9px}
-.source-item strong{display:block;margin-top:4px}
+.source-item{margin-top:8px;border-top:1px solid var(--line);padding-top:9px;line-height:1.65}
+.source-item small{font-size:12px}
+.source-item strong{display:block;margin-top:3px;color:var(--ink);font-size:14px}
 .source-item blockquote{background:var(--wash);margin:7px 0;padding:8px 10px;border-left:3px solid var(--active-line);white-space:pre-wrap}
-.source-link{font-size:13px;text-align:left;justify-content:flex-start}
-.source-link:hover{text-decoration:underline}
-.source-link svg.lucide{width:14px;height:14px}
+.source-item details[open]>summary svg{rotate:90deg}
+.source-item details[open]>summary span:first-of-type,.source-item details:not([open])>summary span:last-of-type{display:none}
+.source-item summary{width:fit-content}
+.source-item:has(details[open])>.source-preview{display:none}
+.source-link{font-size:12px;text-align:left;justify-content:flex-start;font-weight:500}
+.source-link:hover,.source-item summary:hover{text-decoration:underline}
+.source-item svg.lucide{width:14px;height:14px}
+#reader .evidence .source-note,#lens .evidence .source-note{color:var(--muted);font-size:12px;border-top:1px solid var(--line);padding-top:9px;margin-bottom:0}
 .providers{display:flex;gap:3px;background:var(--well);border-radius:11px;padding:4px;margin:12px 0}
 .providers button{flex:1;font-size:13px;min-height:32px}
 .providers [aria-pressed=true]{background:var(--action);color:var(--on-action);box-shadow:var(--lift);font-weight:650}

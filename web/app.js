@@ -2,7 +2,7 @@ import {topic,fields,byId,captures,num,sourceOf,prepare,commit,draft,visit,openT
 import {Library,exportMarkdown,hydrate} from './storage'
 import {createDrawer} from './motion'
 import {bindWindow} from './window'
-import {appendDefinition,ReadingPosition,openMode} from './reading'
+import {appendDefinition,ReadingPosition,openMode,toggleEvidence} from './reading'
 import {choose,editSkill,setPickers} from './chooser'
 import {showCount,attachDialog} from './materials'
 import {customSkill} from '../core/skills.mjs'
@@ -513,7 +513,7 @@ function settings(){
     <select id="format"><option value="json">JSON 对象</option><option value="schema">JSON Schema（支持结构化输出的模型）</option><option value="text">依照提示词返回 JSON</option></select>
     <p>密钥与历史由当前 Windows 账户加密保存。测试连接只发送公开例句。</p>
     ${btn('test','测试连接','outline')}<span id="test-result"></span>
-    <details><summary>关于句读</summary><p>Windows 桌面阅读器 1.5.0 · Pi AI 1.10.0<br>本机资料目录 %LOCALAPPDATA%\\JuDuReader\\data</p>
+    <details><summary>关于句读</summary><p>Windows 桌面阅读器 1.5.1 · Pi AI 1.10.0<br>本机资料目录 %LOCALAPPDATA%\\JuDuReader\\data</p>
     <pre id="licenses"></pre></details>`,'保存模型设置',async()=>{
       config=await call('settings',{config:readSettings()})
       render()
@@ -807,6 +807,12 @@ document.addEventListener('focusin',e=>{
   if(!$('#more-menu').hidden&&!e.target.closest('#more,#more-menu'))more(false)
 })
 document.addEventListener('click',e=>{
+  const heading=e.target.closest('.evidence summary')
+  if(heading){
+    e.preventDefault()
+    toggleEvidence(heading)
+    return
+  }
   const el=e.target.closest('[data-act],[data-preview]')
   if(el)action({...el.dataset,tab:!!el.closest('.modes')}).catch(fail)
 })

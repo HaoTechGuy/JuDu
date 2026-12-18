@@ -11,7 +11,7 @@ namespace JuDu {
         static string root,dir;
         static bool migration,badge,switching,drawer,review,offline,online,maximize,readingTools,lookup,sizing,interaction,appearance,profile;
         static int result=1;
-        static bool pictureTest,regionTest,imageDraft,localOnly;
+        static bool pictureTest,regionTest,imageDraft,localOnly,sources;
         [STAThread]
         static int Main(string[] args){
             Console.OutputEncoding=new System.Text.UTF8Encoding(false);
@@ -41,7 +41,8 @@ namespace JuDu {
             localOnly=args.Length==1&&args[0]=="--local-ocr";
             regionTest=args.Length==1&&args[0]=="--region";
             imageDraft=args.Length==2&&args[0]=="--image-draft";
-            if(interaction||appearance||profile||imageDraft){
+            sources=args.Length==2&&args[0]=="--sources";
+            if(interaction||appearance||profile||imageDraft||sources){
                 var folder=Path.Combine(root,"data","v2");
                 Directory.CreateDirectory(folder);
                 File.Copy(args[1],Path.Combine(folder,"workspace.dat"));
@@ -93,6 +94,7 @@ namespace JuDu {
                         if(maximize)await CheckMaximized(win);
                         else if(pictureTest||localOnly)await CheckPicture(win);
                         else if(imageDraft)await CheckImageDraft(win);
+                        else if(sources)await CheckSources(win);
                         else if(regionTest)await CheckRegion(win);
                         else if(appearance)await CheckAppearance(win);
                         else if(profile)await CheckProfile(win);

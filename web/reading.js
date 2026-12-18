@@ -11,6 +11,32 @@ export function appendDefinition(existing,selected,limit=2000){
   return text
 }
 
+const positions=new WeakMap()
+
+// 只响应用户展开的材料，恢复阅读记录时沿用原有位置。
+export function toggleEvidence(summary){
+  const details=summary.parentElement
+  const pane=details.closest('#answer,.scroll.review')
+  const top=pane.scrollTop
+  details.open=!details.open
+  if(!details.open){
+    if(positions.has(details))pane.scrollTop=positions.get(details)
+    positions.delete(details)
+    return
+  }
+  positions.set(details,top)
+  const bounds=pane.getBoundingClientRect()
+  const start=summary.getBoundingClientRect().top-8
+  const bottom=details.getBoundingClientRect().bottom+32
+  if(start>=bounds.top&&bottom<=bounds.bottom)return
+  const text=[...details.querySelectorAll('.source-preview,.source-text,blockquote')]
+    .find(node=>node.getClientRects().length).getBoundingClientRect()
+  // 小窗口优先显示正文开头，其余空间保留标题和上下文。
+  const end=text.top+Math.min(72,text.height,Math.max(0,pane.clientHeight-16))+8
+  const shift=Math.min(start-bounds.top,Math.max(0,bottom-bounds.bottom))
+  pane.scrollTop+=Math.max(shift,end-bounds.bottom)
+}
+
 export class ReadingPosition {
   constructor(source,answer,summary,editor){
     this.source=source

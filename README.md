@@ -15,8 +15,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/HaoTechGuy/JuDu/releases/download/v1.5.0/JuDu-1.5.0-x64.msi"><img src="docs/assets/installer.svg" width="184" height="54" alt="下载安装版 · MSI · 64.7 MiB"></a>
-  <a href="https://github.com/HaoTechGuy/JuDu/releases/download/v1.5.0/JuDu-1.5.0-portable.zip"><img src="docs/assets/portable.svg" width="184" height="54" alt="下载便携版 · ZIP · 38.48 MiB"></a>
+  <a href="https://github.com/HaoTechGuy/JuDu/releases/download/v1.5.1/JuDu-1.5.1-x64.msi"><img src="docs/assets/installer.svg" width="184" height="54" alt="下载安装版 · MSI · 64.6 MiB"></a>
+  <a href="https://github.com/HaoTechGuy/JuDu/releases/download/v1.5.1/JuDu-1.5.1-portable.zip"><img src="docs/assets/portable.svg" width="184" height="54" alt="下载便携版 · ZIP · 38.48 MiB"></a>
 </p>
 
 <p align="center">
@@ -98,7 +98,7 @@
 
 ## 开始阅读
 
-1. **安装句读**　Windows 10 / 11 x64 需要 .NET Framework 4.8 和 Microsoft Edge WebView2。[安装版](https://github.com/HaoTechGuy/JuDu/releases/download/v1.5.0/JuDu-1.5.0-x64.msi)随附 Node.js。[便携版](https://github.com/HaoTechGuy/JuDu/releases/download/v1.5.0/JuDu-1.5.0-portable.zip)需要在默认路径安装 Node.js 24.5 或更高版本。安装包尚未签名，可核对 [SHA-256 校验值](https://github.com/HaoTechGuy/JuDu/releases/download/v1.5.0/SHA256SUMS.txt)。
+1. **安装句读**　Windows 10 / 11 x64 需要 .NET Framework 4.8 和 Microsoft Edge WebView2。[安装版](https://github.com/HaoTechGuy/JuDu/releases/download/v1.5.1/JuDu-1.5.1-x64.msi)随附 Node.js。[便携版](https://github.com/HaoTechGuy/JuDu/releases/download/v1.5.1/JuDu-1.5.1-portable.zip)需要在默认路径安装 Node.js 24.5 或更高版本。安装包尚未签名，可核对 [SHA-256 校验值](https://github.com/HaoTechGuy/JuDu/releases/download/v1.5.1/SHA256SUMS.txt)。
 2. **连接模型**　点击右上角的齿轮，选择 PJLab DeepInfer、DeepSeek 或其他兼容 OpenAI Chat Completions 的服务。填写自己的 API Key 和模型 ID，测试连接后保存。也可以[连接本机模型](docs/使用说明.md#其他兼容接口或本机模型)。
 3. **选择领域**　支持自动识别、计算机、人工智能、金融、电磁学、工业软件、科学、PDE 和自定义领域。拾取文字后可核对原文，按 <kbd>Ctrl</kbd> + <kbd>Enter</kbd> 发送解读。遇到无法取词的 PDF，可以直接粘贴。
 
@@ -126,7 +126,9 @@
 
 领域决定怎样理解术语，Skill 决定这次重点看什么。内置 **通俗解读、财报精读、数字核对、事实核对、论文精读、公式推导、科普写作** 七种方式。可在追问时切换，或从本机载入简短的 `SKILL.md` 作为自定义阅读要求。支持文字指令，不执行外部脚本。
 
-在「查资料」里主动搜索中英文维基百科和 Crossref 论文，或直接添加自己的摘录。回答下方的「事实来源」列出材料和匹配的原句。**摘录匹配只核对文字，结论是否成立还需要结合上下文判断。** [操作说明](docs/使用说明.md#事实来源)
+在「查资料」里搜索中英文维基百科和 Crossref 论文，或添加自己的摘录。点击回答下面的「事实来源」，就能看到本次参考材料、摘录和对应的回答原句。点击「查看材料」可在当前窗口阅读保存的文字，收起后回到原来的阅读位置。没有记录外部材料时会标明「仅有原文」。
+
+**摘录匹配只核对文字，结论是否成立还需要结合上下文判断。** [操作说明](docs/使用说明.md#事实来源)
 
 ## 问到一半，怎样接着读？
 
