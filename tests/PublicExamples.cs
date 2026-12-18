@@ -57,8 +57,8 @@ namespace JuDu {
             await SendPublic(w,"沿用前面关于梯度的解释。设损失函数为 (x-2)²，从 x=3 开始，学习率为 0.8。一次普通梯度下降后 x 是多少？请写出小数结果。",false);
             Console.WriteLine(await Js(w,"return q('#answer .prose').textContent.slice(0,260);"));
             await Wait(w,"q('#answer').textContent.includes('1.4') && q('#synthesis .meta').textContent.includes('2') && q('#answer .amber')");
-            await Click(w,"#bar [data-act=tree]");
-            await AwaitSide(w,true);
+            await CheckDefaultTree(w);
+            if(w.Side=="inside")await Click(w,"#bar [data-act=tree]");
             await Wait(w,"q('#graph[data-ready=true] .node.hot') && q('#graph').textContent.includes('引用')");
             Console.WriteLine("完成 4 个实际请求，跨段引用、数字结果、托盘恢复与追问树均通过。");
         }

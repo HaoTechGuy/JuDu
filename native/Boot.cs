@@ -13,9 +13,9 @@ using Microsoft.Web.WebView2.Core;
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: AssemblyTitle("句读")]
 [assembly: AssemblyProduct("句读桌面阅读器")]
-[assembly: AssemblyVersion("1.7.0.0")]
-[assembly: AssemblyFileVersion("1.7.0.0")]
-[assembly: AssemblyInformationalVersion("1.7.0")]
+[assembly: AssemblyVersion("1.8.0.0")]
+[assembly: AssemblyFileVersion("1.8.0.0")]
+[assembly: AssemblyInformationalVersion("1.8.0")]
 namespace JuDu {
     internal static class Boot {
         static string Digest(HashAlgorithm hash,Stream data){

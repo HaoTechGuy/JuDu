@@ -14,7 +14,7 @@ namespace JuDu {
             await Click(w,"#lens [data-act=restore]");
             await Click(w,"#task [type=submit]");
             await Wait(w,"!q('#modal').open&&q('#synthesis .meta').textContent.includes('1')");
-            await AwaitSide(w,false);
+            await CheckDefaultTree(w);
             await Click(w,"#profile-open");
             await Wait(w,"q('#modal').open&&q('#profile')&&q('.profile-counts strong').textContent==='0'");
             await Click(w,"#profile-control summary");

@@ -11,6 +11,13 @@ export function appendDefinition(existing,selected,limit=2000){
   return text
 }
 
+export function appendQuestion(before,question,limit=2000){
+  if(!question||before.trimEnd().endsWith(question))return before
+  const text=before+(before&&!before.endsWith('\n')?'\n':'')+question
+  if(text.length>limit)throw Error('加上这句会超过草稿上限。已保留你的原问题，请缩短后再试。')
+  return text
+}
+
 const positions=new WeakMap()
 
 // 只响应用户展开的材料，恢复阅读记录时沿用原有位置。

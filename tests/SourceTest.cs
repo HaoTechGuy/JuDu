@@ -52,6 +52,7 @@ namespace JuDu {
         static async Task CheckSources(ReaderWindow w){
             await Until(()=>Task.FromResult(w.Ready&&w.FlushOnClose),25,"打开阅读记录");
             await Wait(w,"q('#answer .evidence')&&q('#answer').clientHeight>0");
+            await CheckDefaultTree(w);
             await CheckSourcePane(w,"#answer");
             var position=await Js(w,"return Math.round(q('#answer').scrollTop);");
             await Click(w,"#answer .evidence [data-act=preview]");

@@ -11,7 +11,7 @@ namespace JuDu {
         static string root,dir;
         static bool migration,badge,switching,drawer,review,offline,online,maximize,readingTools,lookup,sizing,interaction,appearance,profile;
         static int result=1;
-        static bool pictureTest,regionTest,imageDraft,localOnly,sources,hotkeys,settingsLayout,readingSpeed,readingFlow;
+        static bool pictureTest,regionTest,imageDraft,localOnly,sources,hotkeys,settingsLayout,readingSpeed,readingFlow,treeTest;
         [STAThread]
         static int Main(string[] args){
             Console.OutputEncoding=new System.Text.UTF8Encoding(false);
@@ -49,7 +49,8 @@ namespace JuDu {
             settingsLayout=args.Length==1&&args[0]=="--settings-layout";
             readingSpeed=args.Length==2&&args[0]=="--reading-speed";
             readingFlow=args.Length==2&&args[0]=="--reading-flow";
-            if(interaction||appearance||profile||imageDraft||sources||readingSpeed||readingFlow){
+            treeTest=args.Length==2&&args[0]=="--tree";
+            if(interaction||appearance||profile||imageDraft||sources||readingSpeed||readingFlow||treeTest){
                 var folder=Path.Combine(root,"data","v2");
                 Directory.CreateDirectory(folder);
                 File.Copy(args[1],Path.Combine(folder,"workspace.dat"));
@@ -108,6 +109,7 @@ namespace JuDu {
                         else if(settingsLayout)await CheckSettingsLayout(win);
                         else if(readingSpeed)await CheckReadingSpeed(win);
                         else if(readingFlow)await CheckReadingFlow(win);
+                        else if(treeTest)await CheckQuestionTree(win);
                         else if(regionTest)await CheckRegion(win);
                         else if(appearance)await CheckAppearance(win);
                         else if(profile)await CheckProfile(win);

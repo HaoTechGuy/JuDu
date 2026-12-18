@@ -1,10 +1,10 @@
-import {createIcons,Keyboard,Scan,Sun,Moon,BookOpenText,Pin,Minus,Square,Settings2,History,X,ChevronDown,ChevronRight,ChevronLeft,
+import {createIcons,Keyboard,Scan,Sun,Moon,BookOpenText,Pin,Minus,Square,Settings2,History,X,ChevronDown,ChevronRight,ChevronLeft,Maximize2,Minimize2,LocateFixed,
   Sparkles,Monitor,BrainCircuit,Landmark,Magnet,Boxes,FlaskConical,Sigma,PenLine,Calculator,ListChecks,GraduationCap,ChartNoAxesCombined,Puzzle,Library,ExternalLink,
   GripHorizontal,ArrowRight,ArrowLeft,ArrowUp,ArrowUpRight,ScanText,Link2,ClipboardPaste,TextQuote,
   Copy,Check,Plus,Route,CornerDownRight,GitFork,Search,Archive,Undo2,BookMarked,Lightbulb} from 'lucide'
 import {byId,captures,num,questions,sourceOf,isQuestion,related,align,clip,childrenOf} from './scene.js'
 export const $=s=>document.querySelector(s)
-const iconOptions={icons:{Keyboard,Scan,Sun,Moon,BookOpenText,Pin,Minus,Square,Settings2,History,X,ChevronDown,ChevronRight,ChevronLeft,
+const iconOptions={icons:{Keyboard,Scan,Sun,Moon,BookOpenText,Pin,Minus,Square,Settings2,History,X,ChevronDown,ChevronRight,ChevronLeft,Maximize2,Minimize2,LocateFixed,
   Sparkles,Monitor,BrainCircuit,Landmark,Magnet,Boxes,FlaskConical,Sigma,PenLine,Calculator,ListChecks,GraduationCap,ChartNoAxesCombined,Puzzle,Library,ExternalLink,
   GripHorizontal,ArrowRight,ArrowLeft,ArrowUp,ArrowUpRight,ScanText,Link2,ClipboardPaste,TextQuote,
   Copy,Check,Plus,Route,CornerDownRight,GitFork,Search,Archive,Undo2,BookMarked,Lightbulb},attrs:{'aria-hidden':'true','stroke-width':1.8}}
@@ -221,16 +221,38 @@ function archive(t,library) {
     <p id="no-topics" hidden>没有匹配的主题</p>
     ${deleted.length?`<details><summary>回收站（${deleted.length}）</summary>${deleted.map(row).join('')}</details>`:''}</div>`
 }
+function treeBoard(focus){
+  const control=(key,text,tip)=>`<button type="button" data-map="${key}" title="${tip}" aria-label="${tip}">${text}</button>`
+  return `<div class="tree-board">
+    <div class="tree-map">
+      <div class="graphbar">${btn('focus',i('route')+(focus?'显示整棵树':'只看这条思路'),'simple','aria-pressed="'+focus+'"')}
+        <div class="key"><span>分支</span><span>引用</span></div></div>
+      <div id="graph" tabindex="0" role="region" aria-label="追问树。滚轮缩放，拖动平移，选择节点查看问题。">
+        <small role="status">正在整理问题关系…</small></div>
+      <div class="tree-zoom" role="group" aria-label="追问树大小">
+        ${control('out',i('minus'),'缩小')}
+        <input type="range" min="1" max="300" value="100" aria-label="缩放比例">
+        ${control('in',i('plus'),'放大')}${control('actual','100%','恢复 100%')}
+        <span class="spacer"></span>${control('fit',i('scan')+'全图','显示整棵图')}
+        ${control('locate',i('locate-fixed')+'当前','定位正在追问的问题')}
+      </div>
+    </div>
+    <div class="tree-split" role="separator" tabindex="0" aria-label="调整追问树大小" aria-controls="graph" title="拖动调整追问树大小，双击恢复"></div>
+    <section class="tree-info" aria-label="选中的问题"></section>
+  </div>`
+}
 export function lens(t,library,panel,previous,labels,focus){
   const {view,id}=panel
-  const title={history:'追问记录',path:'追问记录',tree:'追问记录',refs:'引用到下一问',preview:'回答对照',compare:'综合答案的变化',topics:'阅读主题'}
-  let html=`<header>${previous?btn('lens-back',i('chevron-left'),'square','title="返回"'):''}<h2>${title[view]}</h2><span class="spacer"></span>${btn('close',i('x'),'square','title="关闭侧栏"')}</header>`
+  const title={history:'追问记录',path:'追问记录',tree:'追问树',refs:'引用到下一问',preview:'回答对照',compare:'综合答案的变化',topics:'阅读主题'}
+  const size=view==='tree'?btn('tree-wide',i('maximize-2')+'大图','simple','aria-pressed="false" title="在当前窗口放大追问树"'):
+    view==='preview'?btn('find-in-tree',i('git-fork')+'在树中看','simple',`data-id="${id}" title="在追问树里定位这条记录"`):''
+  let html=`<header>${previous?btn('lens-back',i('chevron-left'),'square','title="返回"'):''}<h2>${title[view]}</h2>${view==='tree'?'<small>'+questions(t).length+' 次追问</small>':''}<span class="spacer"></span>${size}${btn('close',i('x'),'square','title="关闭侧栏"')}</header>`
   if(['history','path','tree'].includes(view)){
     html+='<div class="modes">'+[['history','history','历史'],['path','route','思路'],['tree','git-fork','追问树']].map(([k,ico,title])=>btn(k,i(ico)+title,view===k?'picked':'')).join('')+'</div>'
   }
   if(view==='history'||view==='refs')html+='<div class="search">'+i('search')+'<input id="find" type="search" value="'+esc(panel.query)+'" placeholder="搜索原文、问题或回答"></div><div id="results">'+records(t,panel)+'</div>'
   if(view==='path')html+=route(t)
-  if(view==='tree')html+='<div class="graphbar">'+btn('focus',i('route')+(focus?'显示整棵树':'只看相关问题'),'simple')+'<small>点节点查看回答</small></div><div id="graph" class="scroll"></div><div class="key"><span>当前分支</span><span>引用关系</span></div>'
+  if(view==='tree')html+=treeBoard(focus)
   if(view==='topics')html+=archive(t,library)
   if(view==='compare')html+='<div class="scroll review"><small>追问之前</small><p>'+esc(merged(t.previous))+'</p><div class="divider"></div><small>本次更新</small><p>'+t.summary.map(p=>!t.previous.some(v=>v.text===p.text)?'<mark>'+esc(p.text)+'</mark>':esc(p.text)).join('')+'</p></div><footer>'+preview(t.updated,'对照这次回答'+i('arrow-right'),'solid')+'</footer>'
   if(view==='preview'){

@@ -2,7 +2,7 @@ import {topic,fields,byId,captures,num,sourceOf,prepare,commit,draft,visit,openT
 import {Library,exportMarkdown,hydrate} from './storage'
 import {createDrawer} from './motion'
 import {bindWindow} from './window'
-import {appendDefinition,ReadingPosition,openMode,toggleEvidence} from './reading'
+import {appendDefinition,appendQuestion,ReadingPosition,openMode,toggleEvidence} from './reading'
 import {choose,editSkill,setPickers} from './chooser'
 import {shortcutFields,bindSettings} from './shortcuts'
 import {showCount,attachDialog} from './materials'
@@ -12,6 +12,7 @@ import {readProfile,record,personalHints,termEntry,markTerm,usableWord,trimProfi
 import {profileDialog} from './profile-view'
 import {appendReading,pictureDialog} from './picture'
 import {CaptureHistory,chooseCapture,pasteLength} from './capture'
+import {questionIdeas} from './inquiry'
 import {$,esc,i,icons,btn,summary,answer,meaning,dock,lens,merged,records,quote,nameOf} from './view'
 import lucideNotice from '../node_modules/lucide/LICENSE?raw'
 import mermaidNotice from '../node_modules/@mermaid-js/mermaid-base/LICENSE?raw'
@@ -23,6 +24,7 @@ const labModels=['deepseek-v4.1-flash','glm-5.3','glm-5.3-flash','qwen4-35b']
 const callbacks=new Map()
 let serial=0,t,library,config,mode,panel,busy,saveTimer,toastTimer,folded=false,labels=true,pin=true,focus=false
 let panelStack=[],selection='',returnAction,customField=''
+let treeView
 let prefs,settingsPanel,started=false,changing=false,settingsRevision=0
 let customSkills=[]
 let acquiring=false
@@ -43,6 +45,7 @@ function displayOriginal(){
     quote(original,labels,current.word)
 }
 function placeWindow(plan){
+  const oldSide=$('#layout').dataset.side
   drawer.place(plan)
   window.dispatchEvent(new Event('reader-placement'))
   const changed=expanded!==plan.expanded
@@ -54,6 +57,10 @@ function placeWindow(plan){
   control.setAttribute('aria-label',title)
   if(changed||!control.firstElementChild)control.innerHTML=i(expanded?'copy':'square')
   if(changed&&started)displayOriginal()
+  if(started&&oldSide!==plan.side){
+    if(plan.side==='inside'&&panel?.view==='tree'&&!panel.wide)closeSide()
+    else if(oldSide==='inside')restoreTree()
+  }
   icons()
 }
 const active=()=>byId(t,t.active)
@@ -258,17 +265,52 @@ function layout(){
   $('#bar [data-act="pin"]').setAttribute('aria-pressed',String(pin))
   $('#bar [data-act="pin"]').title=pin?'取消置顶':'置顶'
 }
+function treeSize(wide){
+  const lens=$('#lens')
+  const button=lens.querySelector('[data-act=tree-wide]')
+  lens.classList.toggle('tree-wide',wide)
+  if(!button)return
+  button.setAttribute('aria-pressed',String(wide))
+  button.title=wide?'返回并排阅读（Esc）':'在当前窗口放大追问树'
+  button.innerHTML=wide?i('minimize-2')+'并排阅读':i('maximize-2')+'大图'
+  icons()
+}
+function releaseTree(){
+  treeView?.disconnect()
+  treeView=null
+}
+function restoreTree(){
+  if(mode!=='read'||!active()||$('#layout').dataset.side==='inside')return
+  if(!panel&&t.view?.treeOpen!==false)openSide('tree')
+  else if(panel?.view==='tree'){
+    panel.chosen=t.active
+    if(treeView?.canReuse())treeView.select(t.active)
+    else {panel.reveal=true;repaintSide().catch(fail)}
+  }
+}
 async function repaintSide(){
   layout()
   if(!panel)return
+  releaseTree()
+  const current=panel
   const view=panel.view
   $('#lens').innerHTML=lens(t,library,panel,!!panelStack.length,labels,focus)
+  treeSize(view==='tree'&&!!panel.wide)
   typeset($('#lens')).catch(fail)
   icons()
   if(view==='tree'){
     const parent=$('#graph')
     const {paintMap}=await import('./map')
-    if(parent.isConnected)await paintMap(t,parent,focus)
+    if(!parent.isConnected||current!==panel)return
+    const map=await paintMap(t,parent,focus,deferStore,current,id=>{
+      if(panel!==current)return
+      focus=false
+      current.chosen=id
+      current.reveal=true
+      repaintSide().catch(fail)
+    })
+    if(current===panel&&parent.isConnected)treeView=map
+    else map?.disconnect()
   }else if(panel.scroll!=null&&$('#lens .scroll'))$('#lens .scroll').scrollTop=panel.scroll
   else if($('.entry.selected'))$('.entry.selected').scrollIntoView({block:'nearest'})
 }
@@ -276,10 +318,18 @@ function openSide(view,id,remember=false){
   if(remember&&panel)panelStack.push({...panel,scroll:$('#lens .scroll')?.scrollTop||0})
   else panelStack=[]
   panel={view,id}
+  if(view==='tree'&&id){panel.chosen=id;panel.reveal='center'}
   drawer.move(true)
   repaintSide().catch(fail)
 }
-function closeSide(){
+function closeSide(explicit=false){
+  if(explicit&&panel?.view==='tree'){
+    t.view.treeOpen=false
+    focus=false
+    deferStore()
+  }
+  releaseTree()
+  $('#lens').classList.remove('tree-wide')
   panel=null;panelStack=[]
   drawer.move(false)
   layout()
@@ -300,12 +350,13 @@ function renderFocus(n,article){
 function renderTerm(anchor){
   const n=active(),article=articleFor(t,n)
   const page=position.page
-  if(panel||page?.mode!=='read'||page.t!==t||page.article!==article.id)return read(n,{push:false})
+  if((panel&&panel.view!=='tree')||page?.mode!=='read'||page.t!==t||page.article!==article.id)return read(n,{push:false})
   more(false)
   $('#explain-selected').hidden=true
   renderFocus(n,article)
   icons()
   position.changeTerm(n,draft(t).pos,anchor)
+  if(panel?.view==='tree')restoreTree()
   deferStore()
 }
 function render(){
@@ -381,11 +432,39 @@ function offerCapture(text){
 }
 function read(n,{push=true,editing=false}={}){
   if(push&&n.id!==t.active)visit(t,n.id)
-  closeSide()
+  if(panel?.view!=='tree'||$('#layout').dataset.side==='inside')closeSide()
+  else if(panel.wide){panel.wide=false;treeSize(false)}
   mode='read'
   render()
+  restoreTree()
   if(editing)resume()
   deferStore()
+}
+function askFromTree(d){
+  const chosen=byId(t,d.id)
+  const compare=d.act==='tree-compare'
+  const target=compare?active():chosen
+  const prior=t.drafts[target.id]
+  const question=compare?
+    '请对比'+nameOf(t,target)+'和第 '+num(t,chosen)+' 问的结论。它们各自依赖哪些前提，差异来自哪里？':
+    d.index!==undefined?questionIdeas(t,chosen)[Number(d.index)].text:''
+  const text=appendQuestion(prior?.text||'',question,textInput.maxLength)
+  function apply(){
+    if(compare||question){
+      const next=t.drafts[target.id]||={ref:null}
+      next.text=text
+      next.pos=text.length
+      if(compare)next.ref=chosen.id
+    }
+    read(target,{editing:true})
+  }
+  if(compare&&prior?.ref&&prior.ref!==chosen.id){
+    return dialog('更换草稿引用？','<p>草稿已经引用了'+esc(nameOf(t,byId(t,prior.ref)))+'。更换为'+esc(nameOf(t,chosen))+'后，原问题仍会保留。</p>','更换并填入',()=>{
+      apply()
+      $('#modal').addEventListener('close',resume,{once:true})
+    })
+  }
+  apply()
 }
 function working(flag,message,sent=''){
   busy=flag
@@ -418,7 +497,7 @@ async function request(kind,value){
   if(busy||!value.trim())return
   if(kind==='capture'&&(!t.field.trim()||t.field==='自定义'))throw Error('请填写自定义领域。')
   if(!config.url||(!config.hasKey&&!config.env&&!['localhost','127.0.0.1','[::1]'].includes(new URL(config.url).hostname)))return settings()
-  closeSide()
+  if(panel?.view!=='tree')closeSide()
   warn('')
   const ref=kind==='ask'?draft(t).ref:null
   const job=prepare(t,kind,kind==='capture'?value:value.trim(),ref,customSkills)
@@ -440,7 +519,7 @@ async function request(kind,value){
     $('[data-act=stop]').disabled=true
     folded=false
     if(t.view)t.view.summaryTop=0
-    if(panel){
+    if(panel&&panel.view!=='tree'){
       mode='read'
       panel.scroll=$('#lens .scroll')?.scrollTop||0
       render()
@@ -458,7 +537,7 @@ async function request(kind,value){
     working(false)
     if(!answered){
       render()
-      if(kind==='ask'&&!panel)resume()
+      if(kind==='ask'&&(!panel||panel.view==='tree'))resume()
       if(kind==='capture'&&!panel)source.focus({preventScroll:true})
       if(stopped)toast(kind==='ask'?'已停止，问题已放回草稿。':'已停止，原文已保留。')
     }
@@ -565,7 +644,7 @@ function settings(initial='models'){
     <select id="format"><option value="json">JSON 对象</option><option value="schema">JSON Schema（支持结构化输出的模型）</option><option value="text">依照提示词返回 JSON</option></select>
     <p>密钥与历史由当前 Windows 账户加密保存。测试连接只发送公开例句。</p>
     ${btn('test','测试连接','outline')}<span id="test-result"></span>
-    <details><summary>关于句读</summary><p>Windows 桌面阅读器 1.7.0 · Pi AI 1.10.0<br>本机资料目录 %LOCALAPPDATA%\\JuDuReader\\data</p>
+    <details><summary>关于句读</summary><p>Windows 桌面阅读器 1.8.0 · Pi AI 1.10.0<br>本机资料目录 %LOCALAPPDATA%\\JuDuReader\\data</p>
     <pre id="licenses"></pre></details></fieldset></section>${shortcutFields()}`,'保存模型设置',()=>settingsPanel.submit(async()=>{
       config=await call('settings',{config:readSettings()})
       render()
@@ -597,6 +676,7 @@ async function switchTopic(next,index=-1){
     closeSide()
     folded=!!t.view?.folded;focus=false
     render()
+    restoreTree()
   }catch(error){
     t=old;library=prior
     throw error
@@ -686,7 +766,7 @@ async function action(d,trigger){
   if(act==='exit'){await store();host.postMessage({op:'exit',id:++serial});return}
   if(changing||!started)return
   if(act==='pin'){pin=!pin;await call('pin',{flag:pin});layout();return deferStore()}
-  if(busy&&!d.preview&&!['history','path','tree','preview','compare','copy','copy-all','fold','list-next','list-prev','focus','lens-back','close'].includes(act)){
+  if(busy&&!d.preview&&!['history','path','tree','tree-wide','find-in-tree','preview','compare','copy','copy-all','fold','list-next','list-prev','focus','lens-back','close'].includes(act)){
     toast('正在生成回答。可以回顾历史，或点击「停止」。');return
   }
   warn('')
@@ -705,6 +785,7 @@ async function action(d,trigger){
     case 'theme':{
       prefs.theme=await call('theme',{name:d.mode})
       for(const item of $all('.appearance [data-mode]'))item.setAttribute('aria-pressed',String(item.dataset.mode===prefs.theme))
+      if(panel?.view==='tree')await repaintSide()
       return
     }
     case 'more':return more($('#more-menu').hidden)
@@ -818,10 +899,28 @@ async function action(d,trigger){
     }
     case 'topics':case 'history':case 'path':case 'tree':case 'refs':case 'compare':
       if(panel?.view===act&&d.tab)return
-      if(panel?.view===act)return closeSide()
+      if(panel?.view===act)return closeSide(true)
       if(!active()&&['path','tree'].includes(act))return openSide('topics')
       if(act==='history'&&!active())return openSide('topics')
+      if(act==='tree'){focus=false;t.view.treeOpen=true;deferStore()}
       return openSide(act)
+    case 'find-in-tree':
+      focus=false
+      t.view.treeOpen=true
+      deferStore()
+      if(panelStack.at(-1)?.view==='tree'){
+        panel=panelStack.pop()
+        panel.chosen=d.id
+        panel.reveal='center'
+        return repaintSide()
+      }
+      return openSide('tree',d.id,true)
+    case 'tree-wide':
+      drawer.settle()
+      panel.wide=!panel.wide
+      treeSize(panel.wide)
+      return
+    case 'tree-ask':case 'tree-compare':return askFromTree(d)
     case 'focus':focus=!focus;return repaintSide()
     case 'list-next':case 'list-prev':
       panel.index=Math.max(0,(panel.index||0)+(act==='list-next'?1:-1))
@@ -836,7 +935,7 @@ async function action(d,trigger){
       if(panel===previous&&panel.query)$('#find')?.focus({preventScroll:true})
       return
     }
-    case 'close':closeSide();if(active()&&draft(t).text)resume();return
+    case 'close':closeSide(true);if(active()&&draft(t).text)resume();return
     case 'continue':return read(byId(t,panel.id),{editing:true})
     case 'back':visit(t,t.trail.pop(),false);return read(active(),{push:false,editing:true})
     case 'ref':case 'unref':
@@ -987,6 +1086,7 @@ document.addEventListener('keydown',e=>{
   }
   if(e.key==='Escape'){
     e.preventDefault()
+    if(panel?.view==='tree'&&panel.wide){action({act:'tree-wide'}).catch(fail);return}
     if(!$('#more-menu').hidden){more(false);$('#more').focus();return}
     if(!$('#explain-selected').hidden){$('#explain-selected').hidden=true;return}
     if((e.target.id==='find'||e.target.id==='topic-search')&&e.target.value){
@@ -996,6 +1096,9 @@ document.addEventListener('keydown',e=>{
     }
     if(panelStack.length){action({act:'lens-back'}).catch(fail);return}
     const back=mode==='capture'&&active()?'cancel-pick':!busy&&active()?.type==='term'?'dismiss-term':'mini'
+    if(panel?.view==='tree'&&back==='dismiss-term'&&!e.target.closest('#lens')){
+      action({act:back}).catch(fail);return
+    }
     action({act:panel?'close':back}).catch(fail)
   }
   if(e.target.id==='find'&&(e.key==='Enter'||e.key==='ArrowDown')){
@@ -1049,6 +1152,7 @@ async function start(){
   if(mode==='capture')source.focus()
   started=true
   await call('ready')
+  restoreTree()
 }
 start().catch(async error=>{
   fail(error)

@@ -41,6 +41,11 @@ namespace JuDu {
             await Wait(w,"q('.match-count')&&q('.search-hit mark')&&!q('#results i[data-lucide]')");
             await ReaderKey(w,"Enter","Enter",13);
             await Wait(w,"q('#lens .review')&&q('#lens [data-act=lens-back]')");
+            var match=await Js(w,"return q('#lens [data-act=find-in-tree]').dataset.id;");
+            await Click(w,"#lens [data-act=find-in-tree]");
+            await Wait(w,"q('#graph[data-ready=true] .inspected')?.dataset.jump==="+match+"&&Number(q('#graph').dataset.zoom)>=100",18);
+            await ReaderKey(w,"Escape","Escape",27);
+            await Wait(w,"q('#lens .review')&&q('#lens [data-act=lens-back]')");
             await ReaderKey(w,"Escape","Escape",27);
             await Wait(w,"q('#find')?.value==="+word+"&&q('.search-hit mark')");
             await ReaderKey(w,"Escape","Escape",27);
@@ -81,7 +86,7 @@ namespace JuDu {
             await Click(w,"#subject");
             await AwaitSide(w,true);
             await Click(w,"#lens [data-act=resume][data-index=\"0\"]");
-            await AwaitSide(w,false);
+            await CheckDefaultTree(w);
             await Wait(w,"q('#draft').value==="+suggestion+"&&q('#answer h2').textContent==="+question);
             await Click(w,"#answer .word");
             await Wait(w,"q('#draft').value==='这个词在当前回答中是什么意思？'");
