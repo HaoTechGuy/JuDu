@@ -78,14 +78,16 @@ export class ReadingPosition {
       return
     }
     if(this.answer.closest('.reviewing'))return
-    const record={id:article,y:this.answer.scrollTop,
-      details:Array.from(this.answer.querySelectorAll('details'),node=>node.open),
+    const prior=this.answer.querySelector(':scope > .previous-answer')
+    const offset=prior?this.answer.querySelector(':scope > .answerhead').getBoundingClientRect().top-prior.getBoundingClientRect().top:0
+    const record={id:article,y:Math.max(0,this.answer.scrollTop-offset),
+      details:Array.from(this.answer.querySelectorAll('details')).filter(node=>!node.closest('.previous-answer')).map(node=>node.open),
       cursor:this.editor.selectionStart}
     view.spots=[record,...view.spots.filter(v=>v.id!==article)].slice(0,32)
     const box=this.summary.querySelector('.s-text')
     if(box&&!box.hidden)view.summaryTop=box.scrollTop
   }
-  restore(t,mode,folded,article=t.active){
+  restore(t,mode,folded,article=t.active,arrival){
     const view=t.view||={spots:[]}
     view.mode=mode
     view.folded=folded
@@ -107,7 +109,8 @@ export class ReadingPosition {
     this.editor.setSelectionRange(pos,pos)
     const apply=()=>{
       if(this.page!==page)return
-      this.answer.scrollTop=place?.y||0
+      if(arrival)arrival.scroll(this.answer)
+      else this.answer.scrollTop=place?.y||0
       const box=this.summary.querySelector('.s-text')
       if(box&&!box.hidden)box.scrollTop=view.summaryTop||0
     }

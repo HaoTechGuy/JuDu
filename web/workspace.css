@@ -42,7 +42,6 @@ html[data-expanded=true] #bar .handle svg{visibility:hidden}
   #layout[data-side=workspace] #synthesis{grid-area:3/2}
   #layout[data-side=workspace] #answer{grid-area:4/2}
   #layout[data-side=workspace] #answer>.quote{display:none}
-  #layout[data-side=workspace] #activity{grid-area:5/2}
   #layout[data-side=workspace] #dock{grid-area:6/2}
 }
 @media(min-width:1060px) and (max-width:1430px){

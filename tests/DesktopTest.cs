@@ -11,7 +11,7 @@ namespace JuDu {
         static string root,dir;
         static bool migration,badge,switching,drawer,review,offline,online,maximize,readingTools,lookup,sizing,interaction,appearance,profile;
         static int result=1;
-        static bool pictureTest,regionTest,imageDraft,localOnly,sources,hotkeys,settingsLayout,readingSpeed,readingFlow,treeTest;
+        static bool pictureTest,regionTest,imageDraft,localOnly,sources,hotkeys,settingsLayout,readingSpeed,readingFlow,treeTest,inlineTest;
         [STAThread]
         static int Main(string[] args){
             Console.OutputEncoding=new System.Text.UTF8Encoding(false);
@@ -50,6 +50,7 @@ namespace JuDu {
             readingSpeed=args.Length==2&&args[0]=="--reading-speed";
             readingFlow=args.Length==2&&args[0]=="--reading-flow";
             treeTest=args.Length==2&&args[0]=="--tree";
+            inlineTest=args.Length==1&&args[0]=="--inline";
             if(interaction||appearance||profile||imageDraft||sources||readingSpeed||readingFlow||treeTest){
                 var folder=Path.Combine(root,"data","v2");
                 Directory.CreateDirectory(folder);
@@ -90,7 +91,7 @@ namespace JuDu {
                 settings.Save("preferences",Service.Json.Serialize(prefs));
                 if(pictureTest)settings.Configure(new Options{provider="custom",url="http://127.0.0.1:18274/v1",model="judu-vision",vision="judu-vision",env=false,schema=true});
                 if(offline)settings.Configure(new Options{provider="custom",url="http://127.0.0.1:0/v1",model="qwen-local",env=false});
-                if(readingTools||interaction||profile)settings.Configure(new Options{provider="custom",url="http://127.0.0.1:18273/v1",model="qwen-local",env=false,schema=true});
+                if(readingTools||interaction||profile||inlineTest)settings.Configure(new Options{provider="custom",url="http://127.0.0.1:18273/v1",model="qwen-local",env=false,schema=true});
             }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
@@ -110,6 +111,7 @@ namespace JuDu {
                         else if(readingSpeed)await CheckReadingSpeed(win);
                         else if(readingFlow)await CheckReadingFlow(win);
                         else if(treeTest)await CheckQuestionTree(win);
+                        else if(inlineTest)await CheckInline(win);
                         else if(regionTest)await CheckRegion(win);
                         else if(appearance)await CheckAppearance(win);
                         else if(profile)await CheckProfile(win);
@@ -236,7 +238,7 @@ namespace JuDu {
             await Js(w,"q('#draft').value='请用一个例子解释它在这句话中的作用。';q('#draft').dispatchEvent(new Event('input',{bubbles:true}));return true;");
             await Click(w,"#send");
             await Wait(w,"!q('#partial').hidden && q('#partial').textContent.length>0",145);
-            await Wait(w,"!q('#draft').value && !q('#dock').offsetHeight && !q('#answer').offsetHeight && q('#sent-question').textContent==='请用一个例子解释它在这句话中的作用。'");
+            await Wait(w,"!q('#draft').value && q('#dock').offsetHeight && q('#answer').offsetHeight && q('#answer #sent-question').textContent==='请用一个例子解释它在这句话中的作用。'");
             Console.WriteLine("已收到实时回答片段");
             await Wait(w,"!q('#synthesis').hidden&&q('#activity').hidden",150);
             Console.WriteLine("已生成综合答案 "+await Js(w,"return q('#synthesis .s-text').textContent;"));

@@ -2,13 +2,25 @@
 #reader{container-type:inline-size}
 #modal{width:min(425px,calc(var(--main) - 22px));max-height:calc(100vh - 20px)}
 #reading-page{min-height:0;display:flex;flex-direction:column;flex:1;grid-area:4/2/6/3}
-#layout[data-side=workspace] #activity{grid-area:4/2/6/3}
-#reader.generating #capture,#reader.generating #dock,#reader.generating #reading-page{display:none}
-#activity{display:flex;flex:1;min-height:0;flex-direction:column;background:var(--paper);padding:0}
-#activity>.line{padding:10px 18px;min-height:48px;background:var(--wash);border-block:1px solid var(--line);font-size:13px}
-#generating{padding:18px 21px 28px;overflow:auto;min-height:0;scrollbar-width:thin;overflow-wrap:anywhere}
-#sent-question{margin:0;font-size:18px;color:var(--ink);line-height:1.6;white-space:pre-wrap;max-height:24vh;overflow:auto;scrollbar-width:thin}
-#partial{margin-top:14px;max-height:none;line-height:1.88;color:var(--body);font-size:15px;overflow:visible}
+#reader.generating :is(#composer,#suggestions,#capture .help,#model-label){display:none}
+#reader.generating #dock{padding:0;box-shadow:none}
+#activity>.line{padding:7px 14px;min-height:46px;background:var(--wash);border-top:1px solid var(--line);font-size:13px}
+#activity button{min-height:32px;padding:5px 10px}
+#latest-answer{display:flex;width:100%;margin-bottom:5px;background:var(--wash);font-size:13px}
+#dock:has(#latest-answer:not([hidden]))>#suggestions{display:none}
+#progress{overflow-wrap:anywhere}
+#generating{margin:18px 0 0;border-top:1px solid var(--border);padding:15px 0 10px;overflow-wrap:anywhere;grid-column:1/-1}
+#generating #sent-question{margin:0 0 8px;font-size:17px;color:var(--ink);line-height:1.6;white-space:pre-wrap}
+#generating #partial{margin:0;line-height:1.88;color:var(--body);font-size:15px;white-space:pre-wrap}
+#generating:has(#partial[hidden])::after{content:'正在整理回答…';font-size:13px;color:var(--muted)}
+#answer>.previous-answer{border-bottom:1px solid var(--border);padding-bottom:14px;margin-bottom:15px}
+#answer>.previous-answer>summary{color:var(--green);cursor:pointer;font-size:13px;line-height:1.65;overflow-wrap:anywhere}
+#answer>.previous-answer[open]>summary{margin-bottom:10px}
+#answer,#capture{overflow-anchor:none}
+@container (max-width:395px){
+  #activity>.line{gap:5px;padding-inline:9px;font-size:12px}
+  #activity button{font-size:12px;padding-inline:7px}
+}
 #partial::after{content:'';display:inline-block;background:var(--green);width:2px;height:1em;margin-left:4px;vertical-align:-.1em;animation:pulse 1.2s ease-in-out infinite alternate}
 #meaning{margin:12px 15px 0;padding:11px 15px 13px;display:flex;flex-direction:column;max-height:min(36vh,278px);min-height:96px;border-radius:14px;border:1px solid var(--line);background:var(--amber);animation:term-in .18s ease-out}
 .meaning-head{display:flex;align-items:center;gap:8px;color:var(--gold);margin-bottom:5px}

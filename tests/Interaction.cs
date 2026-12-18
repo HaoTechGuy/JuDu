@@ -148,7 +148,7 @@ namespace JuDu {
             await Click(w,"#task [data-act=dismiss]");
             await Click(w,"#answer .word");
             await Js(w,"const field=q('#draft');field.value='这个词在原文里指什么？';field.dispatchEvent(new Event('input',{bubbles:true}));click('#send');return true;");
-            await Wait(w,"!q('#activity').hidden&&!q('#draft').value&&!q('#dock').offsetHeight&&!q('#answer').offsetHeight&&q('#sent-question').textContent==='这个词在原文里指什么？'");
+            await Wait(w,"!q('#activity').hidden&&!q('#draft').value&&q('#dock').offsetHeight&&q('#answer').offsetHeight&&q('#meaning').offsetHeight&&q('#answer #sent-question').textContent==='这个词在原文里指什么？'");
             await Wait(w,"!q('#partial').hidden&&q('#partial').textContent.length>0",120);
             await Click(w,"[data-act=stop]");
             await Until(async()=>await Js(w,"return q('#activity').hidden && q('#draft').value==='这个词在原文里指什么？' && !q('#meaning').hidden;")=="true",10,"停止并恢复草稿");
@@ -156,7 +156,7 @@ namespace JuDu {
             await Click(w,"#answer .word");
             await Wait(w,"q('#draft').value==='这个词在原文里指什么？'");
             await Click(w,"#send");
-            await Wait(w,"q('#activity').hidden&&!q('#draft').value&&q('#answer h2').textContent.includes('这个词在原文里指什么')&&!q('#meaning').offsetWidth",145);
+            await Wait(w,"q('#activity').hidden&&!q('#draft').value&&q('#answer>h2').textContent.includes('这个词在原文里指什么')&&q('#answer .previous-answer .quote')&&!q('#meaning').offsetWidth",145);
             Console.WriteLine("词义与原句并读、再次点词、Esc、更多菜单、生成中清空、取消恢复与重新发送通过");
         }
     }

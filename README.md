@@ -15,8 +15,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/HaoTechGuy/JuDu/releases/download/v1.8.1/JuDu-1.8.1-x64.msi"><img src="docs/assets/installer.svg" width="184" height="54" alt="下载安装版 · MSI · 64.7 MiB"></a>
-  <a href="https://github.com/HaoTechGuy/JuDu/releases/download/v1.8.1/JuDu-1.8.1-portable.zip"><img src="docs/assets/portable.svg" width="184" height="54" alt="下载便携版 · ZIP · 38.51 MiB"></a>
+  <a href="https://github.com/HaoTechGuy/JuDu/releases/download/v1.8.2/JuDu-1.8.2-x64.msi"><img src="docs/assets/installer.svg" width="184" height="54" alt="下载安装版 · MSI · 64.7 MiB"></a>
+  <a href="https://github.com/HaoTechGuy/JuDu/releases/download/v1.8.2/JuDu-1.8.2-portable.zip"><img src="docs/assets/portable.svg" width="184" height="54" alt="下载便携版 · ZIP · 38.51 MiB"></a>
 </p>
 
 <p align="center">
@@ -102,11 +102,11 @@
 
 ## 开始阅读
 
-1. **安装句读**　Windows 10 / 11 x64 需要 .NET Framework 4.8 和 Microsoft Edge WebView2。[安装版](https://github.com/HaoTechGuy/JuDu/releases/download/v1.8.1/JuDu-1.8.1-x64.msi)随附 Node.js。[便携版](https://github.com/HaoTechGuy/JuDu/releases/download/v1.8.1/JuDu-1.8.1-portable.zip)需要在默认路径安装 Node.js 24.5 或更高版本。安装包尚未签名，可核对 [SHA-256 校验值](https://github.com/HaoTechGuy/JuDu/releases/download/v1.8.1/SHA256SUMS.txt)。
+1. **安装句读**　Windows 10 / 11 x64 需要 .NET Framework 4.8 和 Microsoft Edge WebView2。[安装版](https://github.com/HaoTechGuy/JuDu/releases/download/v1.8.2/JuDu-1.8.2-x64.msi)随附 Node.js。[便携版](https://github.com/HaoTechGuy/JuDu/releases/download/v1.8.2/JuDu-1.8.2-portable.zip)需要在默认路径安装 Node.js 24.5 或更高版本。安装包尚未签名，可核对 [SHA-256 校验值](https://github.com/HaoTechGuy/JuDu/releases/download/v1.8.2/SHA256SUMS.txt)。
 2. **连接模型**　点击右上角的齿轮，选择 PJLab DeepInfer、DeepSeek 或其他兼容 OpenAI Chat Completions 的服务。填写自己的 API Key 和模型 ID，测试连接后保存。也可以[连接本机模型](docs/使用说明.md#其他兼容接口或本机模型)。
 3. **选择领域**　支持自动识别、计算机、人工智能、金融、电磁学、工业软件、科学、PDE 和自定义领域。拾取文字后可核对原文，按 <kbd>Ctrl</kbd> + <kbd>Enter</kbd> 发送解读。遇到无法取词的 PDF，可以直接粘贴。
 
-点击带下划线的词，释义会在正文上方展开。再次点击这个词或按 <kbd>Esc</kbd> 就能收起。发送追问后，问题会移到回答上方，停止时自动恢复草稿。拖动窗口边缘或四角即可调整大小，句读会记住你的选择。
+点击带下划线的词，释义会在正文上方展开。再次点击这个词或按 <kbd>Esc</kbd> 就能收起。发送追问后，问题和回答接在当前内容下方。向上翻看原文时，页面会停在你正在读的位置，点击「查看新回答」可以继续跟随生成。拖动窗口边缘或四角即可调整大小，句读会记住你的选择。
 
 **追问到一半，忘记自己是从哪里问起的？** 点击输入框上方的「接着第几问」查看思路。从回答里点词，会保留这个词所在的那次问答。点击推荐问题会填入草稿，可以修改后再发送。
 

@@ -64,11 +64,15 @@
       <aside id="meaning" aria-label="词语解释" hidden></aside>
       <section id="answer" hidden aria-live="polite"></section>
     </div>
-    <section id="activity" hidden>
-      <div class="line"><span class="dot"></span><span id="progress" role="status"></span><span class="spacer"></span><button class="outline" data-act="stop">停止</button></div>
-      <div id="generating"><h2 id="sent-question"></h2><p id="partial" hidden></p></div>
-    </section>
     <div id="dock" hidden>
+      <section id="activity" hidden>
+        <div class="line"><span class="dot"></span><span id="progress" role="status"></span><span class="spacer"></span>
+          <button type="button" class="simple" id="follow-answer" hidden>回看上文</button>
+          <button type="button" class="outline" data-act="stop">停止</button>
+        </div>
+        <article id="generating"><h2 id="sent-question"></h2><p id="partial" hidden></p></article>
+      </section>
+      <button id="latest-answer" class="simple" type="button" hidden>新回答已完成，点击查看<i data-lucide="chevron-down"></i></button>
       <form id="composer">
         <div id="replying"></div>
         <textarea aria-label="继续追问" placeholder="继续追问…" id="draft" rows="1" maxlength="2000"></textarea>

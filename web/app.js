@@ -14,6 +14,7 @@ import {appendReading,pictureDialog} from './picture'
 import {CaptureHistory,chooseCapture,pasteLength} from './capture'
 import {questionIdeas} from './inquiry'
 import {showLinked,clearLinked,previewTerm,closePreviewTerm} from './linked'
+import {InlineAnswer} from './streaming'
 import {$,esc,i,icons,btn,summary,answer,meaning,dock,lens,merged,records,quote,nameOf} from './view'
 import lucideNotice from '../node_modules/lucide/LICENSE?raw'
 import mermaidNotice from '../node_modules/@mermaid-js/mermaid-base/LICENSE?raw'
@@ -79,6 +80,7 @@ function placeSuggestions(){
 roomy.addEventListener('change',placeSuggestions)
 placeSuggestions()
 const position=new ReadingPosition(source,$('#answer'),$('#synthesis'),textInput)
+const stream=new InlineAnswer()
 let filterTimer,elapsedTimer,stopRequested=false
 let received=0
 async function typeset(scope){
@@ -165,14 +167,7 @@ host.addEventListener('message',({data})=>{
   if(data.op==='progress'){
     if(!busy||stopRequested)return
     received=data.progress.received
-    const partial=$('#partial')
-    if(data.progress.preview){
-      const stream=$('#generating')
-      const atEnd=stream.scrollHeight-stream.scrollTop-stream.clientHeight<15
-      partial.hidden=false
-      partial.textContent=data.progress.preview
-      if(atEnd)stream.scrollTop=stream.scrollHeight
-    }
+    stream.write(data.progress.preview)
     return
   }
   if(data.op==='flush'){action({act:'exit'}).catch(fail);return}
@@ -372,9 +367,10 @@ function renderTerm(anchor){
   if(panel?.view==='tree')restoreTree()
   deferStore()
 }
-function render(){
+function render(arrival){
   position.remember()
   clearLinked()
+  $('#latest-answer').hidden=true
   more(false)
   $('#explain-selected').hidden=true
   displayOriginal()
@@ -399,12 +395,13 @@ function render(){
     $('#synthesis').innerHTML=summary(t,folded)
     $('#answer').innerHTML=answer(t,article,labels,n.type==='term'?n.word:'')
     typeset($('#answer')).catch(fail)
+    if(arrival?.previous)$('#answer').prepend(arrival.previous)
     $('#answer').scrollTop=0
   }
   renderFocus(n,article)
   layout()
   icons()
-  position.restore(t,mode,folded,article?.id)
+  position.restore(t,mode,folded,article?.id,arrival)
 }
 function more(open){
   $('#more-menu').hidden=!open
@@ -444,12 +441,12 @@ function offerCapture(text){
   if(text&&text!==t.input)inputHistory.clear()
   showCapture(text||t.input)
 }
-function read(n,{push=true,editing=false}={}){
+function read(n,{push=true,editing=false,arrival}={}){
   if(push&&n.id!==t.active)visit(t,n.id)
   if(panel?.view!=='tree'||$('#layout').dataset.side==='inside')closeSide()
   else if(panel.wide){panel.wide=false;treeSize(false)}
   mode='read'
-  render()
+  render(arrival)
   restoreTree()
   if(editing)resume()
   deferStore()
@@ -480,26 +477,27 @@ function askFromTree(d){
   }
   apply()
 }
-function working(flag,message,sent=''){
+function working(flag,message,job){
   busy=flag
   stopRequested=false
   received=0
   clearInterval(elapsedTimer)
-  $('#partial').hidden=true
-  $('#partial').textContent=''
-  $('#activity').hidden=!flag
-  $('#reader').classList.toggle('generating',flag)
-  $('#sent-question').textContent=sent
-  $('#generating').scrollTop=0
   $('#progress').textContent=message||''
   if(flag){
     more(false)
     $('#explain-selected').hidden=true
     if(mode==='read')textInput.value=''
+    stream.start(job.kind,job.question)
     const start=performance.now()
     elapsedTimer=setInterval(()=>{
       $('#progress').textContent=(received?'正在生成回答':message)+' · '+Math.floor((performance.now()-start)/1000)+' 秒'
     },1000)
+  }else{
+    $('#reader').classList.remove('generating')
+    $('#activity').hidden=true
+    $('#dock').hidden=mode==='capture'
+    $('#partial').textContent=''
+    $('#sent-question').textContent=''
   }
   source.readOnly=textInput.readOnly=flag
   $('#field').disabled=$('#custom').disabled=flag
@@ -517,15 +515,19 @@ async function request(kind,value){
   const job=prepare(t,kind,kind==='capture'?value:value.trim(),ref,customSkills)
   job.reader=personalHints(profile,job)
   position.remember()
+  const prior=position.page
+  const parent=active()
+  const article=parent&&articleFor(t,parent)
   position.page=null
   let answered=false
-  working(true,kind==='ask'?'正在整理上下文':'正在解读原文',kind==='ask'?job.question:clip(job.source,160))
+  working(true,kind==='ask'?'正在整理上下文':'正在解读原文',job)
   try{
     await store()
     if(stopRequested)return
     const result=await call('ask',{job})
     if(stopRequested)return
     const n=commit(t,job,result,ref)
+    const arrival=stream.complete(t,parent,article)
     if(kind==='capture')inputHistory.clear()
     answered=true
     $('#progress').textContent='正在保存回答'
@@ -536,9 +538,9 @@ async function request(kind,value){
     if(panel&&panel.view!=='tree'){
       mode='read'
       panel.scroll=$('#lens .scroll')?.scrollTop||0
-      render()
+      render(arrival)
       repaintSide().catch(fail)
-    }else read(n,{push:false})
+    }else read(n,{push:false,arrival})
     await store()
     await learn(job.field,n)
     if(kind==='ask'){
@@ -550,7 +552,12 @@ async function request(kind,value){
     $('[data-act=stop]').disabled=false
     working(false)
     if(!answered){
-      render()
+      stream.cancel()
+      position.page=prior
+      if(kind==='ask'){
+        textInput.value=draft(t).text
+        sync()
+      }
       if(kind==='ask'&&(!panel||panel.view==='tree'))resume()
       if(kind==='capture'&&!panel)source.focus({preventScroll:true})
       if(stopped)toast(kind==='ask'?'已停止，问题已放回草稿。':'已停止，原文已保留。')
@@ -659,7 +666,7 @@ function settings(initial='models'){
     <select id="format"><option value="json">JSON 对象</option><option value="schema">JSON Schema（支持结构化输出的模型）</option><option value="text">依照提示词返回 JSON</option></select>
     <p>密钥与历史由当前 Windows 账户加密保存。测试连接只发送公开例句。</p>
     ${btn('test','测试连接','outline')}<span id="test-result"></span>
-    <details><summary>关于句读</summary><p>Windows 桌面阅读器 1.8.1 · Pi AI 1.10.0<br>本机资料目录 %LOCALAPPDATA%\\JuDuReader\\data</p>
+    <details><summary>关于句读</summary><p>Windows 桌面阅读器 1.8.2 · Pi AI 1.10.0<br>本机资料目录 %LOCALAPPDATA%\\JuDuReader\\data</p>
     <pre id="licenses"></pre></details></fieldset></section>${shortcutFields()}`,'保存模型设置',()=>settingsPanel.submit(async()=>{
       config=await call('settings',{config:readSettings()})
       render()
@@ -885,7 +892,8 @@ async function action(d,trigger){
       const src=byId(t,d.source)
       if(trigger?.closest('#branch-pane'))return previewTerm(src,d.index)
       const n=src.terms[Number(d.index)]
-      const owner=trigger?.closest('#lens')?byId(t,panel.id):active()
+      const prior=trigger?.closest('.previous-answer')
+      const owner=prior?byId(t,prior.dataset.article):trigger?.closest('#lens')?byId(t,panel.id):active()
       const article=articleFor(t,owner)
       if(active()?.type==='term'&&active().parent===article.id&&active().word===n.word)return action({act:'dismiss-term'})
       const count=t.nodes.length
@@ -1180,7 +1188,7 @@ document.addEventListener('pointerup',e=>{
   if(e.target.closest('#explain-selected'))return
   popup.hidden=true
   if(!e.target.closest('#answer,#workspace-source,#branch-pane')||busy)return
-  selectionTarget=e.target.closest('#branch-pane')?panel.chosen:t.active
+  selectionTarget=e.target.closest('#branch-pane')?panel.chosen:e.target.closest('.previous-answer')?.dataset.article||t.active
   if(selectionTarget==='root')return
   const text=getSelection().toString().trim()
   if(!text||text.length>250)return

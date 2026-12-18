@@ -44,8 +44,8 @@ namespace JuDu {
             Console.WriteLine(await Js(w,"return {groups:document.querySelectorAll('#answer .quote .role').length,terms:[...document.querySelectorAll('#answer .words button')].map(n=>n.textContent)};"));
             await Js(w,"const word=[...document.querySelectorAll('#answer .words button')].find(n=>n.textContent==='梯度');if(word)word.click();return true;");
             await SendPublic(w,"梯度和预测误差有什么区别？请用一句话分别说明。",false,true);
-            await Wait(w,"q('.cite')&&q('.answerhead b, .answerhead strong').textContent.includes('1')");
-            Console.WriteLine(await Js(w,"return q('#answer .prose').textContent.slice(0,260);"));
+            await Wait(w,"q('.cite')&&q('#answer>.answerhead strong').textContent.includes('1')");
+            Console.WriteLine(await Js(w,"return q('#answer>.prose').textContent.slice(0,260);"));
             await Click(w,"[data-act=pickup]");
             await SendPublic(w,"在梯度下降中，过大的学习率可能使参数越过损失函数的最低点。",true);
             await Click(w,"#more");
@@ -55,7 +55,7 @@ namespace JuDu {
             await AwaitSide(w,false);
             await Wait(w,"q('.refpill').textContent.includes('1')");
             await SendPublic(w,"沿用前面关于梯度的解释。设损失函数为 (x-2)²，从 x=3 开始，学习率为 0.8。一次普通梯度下降后 x 是多少？请写出小数结果。",false);
-            Console.WriteLine(await Js(w,"return q('#answer .prose').textContent.slice(0,260);"));
+            Console.WriteLine(await Js(w,"return q('#answer>.prose').textContent.slice(0,260);"));
             await Wait(w,"q('#answer').textContent.includes('1.4') && q('#synthesis .meta').textContent.includes('2') && q('#answer .amber')");
             await CheckDefaultTree(w);
             if(w.Side=="inside")await Click(w,"#bar [data-act=tree]");
